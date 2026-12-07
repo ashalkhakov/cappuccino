@@ -433,8 +433,6 @@ CPBrowserUserColumnResizing = 2;
     var column = [[CPTableColumn alloc] initWithIdentifier:@"Leaf"],
         view = [[_CPBrowserLeafView alloc] initWithFrame:CGRectMakeZero()];
 
-    [view setBranchImage:[self valueForThemeAttribute:@"image-control-leaf"]];
-    [view setHighlightedBranchImage:[self valueForThemeAttribute:@"image-control-leaf-pressed"]];
 
     [column setDataView:view];
     [column setResizingMask:CPTableColumnNoResizing];
@@ -1665,8 +1663,6 @@ CPBrowserUserColumnResizing = 2;
 @implementation _CPBrowserLeafView : CPView
 {
     BOOL        _isLeaf @accessors(readonly, property=isLeaf);
-    CPImage     _branchImage @accessors(property=branchImage);
-    CPImage     _highlightedBranchImage @accessors(property=highlightedBranchImage);
 }
 
 - (BOOL)objectValue
@@ -1700,11 +1696,29 @@ CPBrowserUserColumnResizing = 2;
 {
     var imageView = [self layoutEphemeralSubviewNamed:@"image-view"
                                            positioned:CPWindowAbove
-                      relativeToEphemeralSubviewNamed:nil],
-        isHighlighted = [self hasThemeState:CPThemeStateSelectedDataView];
+                      relativeToEphemeralSubviewNamed:nil];
 
-    [imageView setImage: _isLeaf ? (isHighlighted ? _highlightedBranchImage : _branchImage) : nil];
+    [imageView setImage:_isLeaf ? [self _branchImage] : nil];
     [imageView setImageScaling:CPImageScaleNone];
+}
+
+/*
+    2026-12-07: A branch row showed one pressed image in every selected row, while its text
+    follows the theme by state: in Aristo3 it is white only in a selected row of a focused
+    column, and black in any selected row of a HUD window. The leaf view also kept copies of
+    the images from when its column was made, so it did not follow a later change of HUD mode.
+    It now asks the browser's theme in its own theme state, which holds the row's states
+    (selected, first responder, key window, HUD): image-control-leaf for an unselected row,
+    image-control-leaf-pressed for a selected one. The theme gives each per state, as it gives
+    the text colour.
+*/
+- (CPImage)_branchImage
+{
+    var tableView = [self superview],
+        browser = [tableView respondsToSelector:@selector(browserView)] ? [tableView browserView] : nil,
+        attribute = [self hasThemeState:CPThemeStateSelectedDataView] ? @"image-control-leaf-pressed" : @"image-control-leaf";
+
+    return [browser valueForThemeAttribute:attribute inState:[self themeState]];
 }
 
 - (void)encodeWithCoder:(CPCoder)aCoder
@@ -1712,8 +1726,6 @@ CPBrowserUserColumnResizing = 2;
     [super encodeWithCoder:aCoder];
 
     [aCoder encodeBool:_isLeaf forKey:"_CPBrowserLeafViewIsLeafKey"];
-    [aCoder encodeObject:_branchImage forKey:"_CPBrowserLeafViewBranchImageKey"];
-    [aCoder encodeObject:_highlightedBranchImage forKey:"_CPBrowserLeafViewHighlightedBranchImageKey"];
 }
 
 - (id)initWithCoder:(CPCoder)aCoder
@@ -1721,8 +1733,6 @@ CPBrowserUserColumnResizing = 2;
     if (self = [super initWithCoder:aCoder])
     {
         _isLeaf = [aCoder decodeBoolForKey:"_CPBrowserLeafViewIsLeafKey"];
-        _branchImage = [aCoder decodeObjectForKey:"_CPBrowserLeafViewBranchImageKey"];
-        _highlightedBranchImage = [aCoder decodeObjectForKey:"_CPBrowserLeafViewHighlightedBranchImageKey"];
     }
 
     return self;

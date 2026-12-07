@@ -496,6 +496,43 @@
     [self assertTrue:[cibBrowser autohidesScroller] message:@"autohidesScroller, CPBrowser's default"];
 }
 
+/*
+    2026-12-07: A branch row showed one pressed image in every selected row, while its text
+    follows the theme by state, and kept copies of its images from when its column was made.
+    The leaf view asks the browser's theme in its own theme state: image-control-leaf for an
+    unselected row, image-control-leaf-pressed for a selected one. The test compares the image
+    with the theme's value for each state, so it holds for any theme.
+*/
+- (void)testTheBranchImageIsTheThemesImageForTheRowsState
+{
+    var tableView = [browser tableViewInColumn:0],
+        leafView = [[_CPBrowserLeafView alloc] initWithFrame:CGRectMake(0.0, 0.0, 13.0, 23.0)],
+        selected = CPThemeStateSelectedDataView,
+        focusedSelection = selected.and(CPThemeStateFirstResponder).and(CPThemeStateKeyWindow),
+        cases = [
+            [CPThemeStateNormal, @"image-control-leaf", @"an unselected row"],
+            [selected, @"image-control-leaf-pressed", @"a selected row without focus"],
+            [focusedSelection, @"image-control-leaf-pressed", @"a selected row with focus"],
+            [CPThemeStateHUD, @"image-control-leaf", @"an unselected row in HUD"],
+            [focusedSelection.and(CPThemeStateHUD), @"image-control-leaf-pressed", @"a selected row with focus in HUD"]
+        ];
+
+    [tableView addSubview:leafView];
+    [leafView setObjectValue:YES];
+
+    for (var i = 0; i < cases.length; i++)
+    {
+        var state = cases[i][0];
+
+        [leafView unsetThemeState:[leafView themeState]];
+        [leafView setThemeState:state];
+
+        [self assert:[browser valueForThemeAttribute:cases[i][1] inState:[leafView themeState]]
+                same:[leafView _branchImage]
+             message:cases[i][2]];
+    }
+}
+
 @end
 
 @implementation CPBrowserDelegate : CPObject

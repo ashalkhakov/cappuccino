@@ -78,6 +78,8 @@ var A3ColorActiveText   = A3CPColorActiveText,
     svgMagnifier    = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MDAgNTAwIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLC01NTIuMzYyMTYpIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSwtNC4zNjA5NzkzLC03LjY3MDQ3ODUpIj48cGF0aCBkPSJNIDIzMi44Mzk1Miw2MTQuOTY3MDIgQSAxNTQuMDQ4MTYsMTU0LjA0Nzk0IDAgMCAwIDc4Ljc5MTUzLDc2OS4wMTM4MiAxNTQuMDQ4MTYsMTU0LjA0Nzk0IDAgMCAwIDIzMi44Mzk1Miw5MjMuMDYxODQgMTU0LjA0ODE2LDE1NC4wNDc5NCAwIDAgMCAzODYuODg3NTEsNzY5LjAxMzgyIDE1NC4wNDgxNiwxNTQuMDQ3OTQgMCAwIDAgMjMyLjgzOTUyLDYxNC45NjcwMiBaIG0gMCwyNi43NzYxMyBBIDEyOS45NTgzMiwxMjcuMjcwNyAwIDAgMSAzNjIuNzk4MzIsNzY5LjAxMzgyIDEyOS45NTgzMiwxMjcuMjcwNyAwIDAgMSAyMzIuODM5NTIsODk2LjI4NDQ5IDEyOS45NTgzMiwxMjcuMjcwNyAwIDAgMSAxMDIuODgxOTQsNzY5LjAxMzgyIDEyOS45NTgzMiwxMjcuMjcwNyAwIDAgMSAyMzIuODM5NTIsNjQxLjc0MzE1IFoiIGZpbGw9IiMyYjAwMDAiIC8+PHJlY3Qgcnk9IjE4LjA4MzQyIiByeD0iMzMuMjQ5NDQzIiB0cmFuc2Zvcm09Im1hdHJpeCgwLjY1MzE2NzY4LDAuNzU3MjEzMywtMC42MDY4OTA1MSwwLjc5NDc4NTQ1LDAsMCkiIHk9IjMxOS41NTQzMiIgeD0iNzk0Ljg3NzUiIGhlaWdodD0iMzYuMTY2ODQiIHdpZHRoPSIxNzMuMDI2NzUiIGZpbGw9IiMyYjAwMDAiIC8+PC9nPjwvZz48L3N2Zz4=')",
     svgCancel = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNzUgMzc1Ij48cGF0aCBmaWxsPSIjMzMzMzMzIiBkPSJNMTg3LjUgMi41YTE4NSAxODUgMCAwIDAtMTg1IDE4NSAxODUgMTg1IDAgMCAwIDE4NSAxODUgMTg1IDE4NSAxODUgMCAwIDE4NS0xODUgMTg1IDE4NSAwIDAgMC0xODUtMTg1em0tODUuOSA3OC45YTIwLjIgMjAuMiAwIDAgMSAxNC41IDYuMWw3MS40IDcxLjQgNzEuNC03MS40YTIwLjIgMjAuMiAwIDAgMSAxMy45LTYuMSAyMC4yIDIwLjIgMCAwIDEgMTQuNyAzNC43bC03MS40IDcxLjQgNzEuNCA3MS40YTIwLjIgMjAuMiAwIDEgMS0yOC42IDI4LjZsLTcxLjQtNzEuNC03MS40IDcxLjRhMjAuMiAyMC4yIDAgMSAxLTI4LjYtMjguNmw3MS40LTcxLjQtNzEuNC03MS40YTIwLjIgMjAuMiAwIDAgMSAxNC4xLTM0Ljd6Ii8+PC9zdmc+')";
     svgArrowRight   = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMCAxMCI+PHBhdGggZD0iTTIgMUw4IDVMMiA5WiIvPjwvc3ZnPg==')",
+    // A right-pointing chevron, drawn as a stroke, for a browser's branch rows.
+    svgChevronRight = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiAxMiI+PHBhdGggZD0iTTQuNSAyTDguNSA2TDQuNSAxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+')",
     svgPlus         = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHBhdGggZD0iTTggM3YxMG0tNS01aDEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0iY3VycmVudENvbG9yIiBmaWxsPSJub25lIi8+PC9zdmc+')",
     svgMinus        = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHBhdGggZD0iTTMgOGgxMCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==')",
     svgGear         = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBkPSJNNDE2LjM0OSAyNTYuMDQ2Yy0uMDAxLTIxLjAxMyAxMy4xNDMtMzguOTQ4IDMxLjY1MS00Ni4wNjJhMTk2LjMwMiAxOTYuMzAyIDAgMCAwLTIzLjY2NC01Ny4xMzkgNDkuNDIzIDQ5LjQyMyAwIDAgMS0yMC4wODIgNC4yNTRjLTEyLjYyMSAwLTI1LjIzOC00LjgxMS0zNC44NzEtMTQuNDQyLTE0Ljg2My0xNC44NjMtMTguMjQ4LTM2Ljg0Ni0xMC4xOC01NC45N0ExOTYuMjc0IDE5Ni4yNzQgMCAwIDAgMzAyLjA3NCA2NEMyOTQuOTcxIDgyLjUyOSAyNzcuMDI3IDk1LjY5IDI1NiA5NS42OWMtMjEuMDI1IDAtMzguOTY5LTEzLjE2MS00Ni4wNzMtMzEuNjlhMTk2LjI0MyAxOTYuMjQzIDAgMCAwLTU3LjEyOCAyMy42ODhjOC4wNjggMTguMTIyIDQuNjgzIDQwLjEwNC0xMC4xODEgNTQuOTctOS42MzEgOS42MzEtMjIuMjUgMTQuNDQzLTM0Ljg3MSAxNC40NDNhNDkuNDI5IDQ5LjQyOSAwIDAgMS0yMC4wODMtNC4yNTVBMTk2LjI3MyAxOTYuMjczIDAgMCAwIDY0IDIwOS45ODRjMTguNTA5IDcuMTEyIDMxLjY1MiAyNS4wNDkgMzEuNjUyIDQ2LjA2MiAwIDIxLjAwOC0xMy4xMzIgMzguOTM2LTMxLjYzIDQ2LjA1NGExOTYuMzE4IDE5Ni4zMTggMCAwIDAgMjMuNjkyIDU3LjEyOCA0OS40MjggNDkuNDI4IDAgMCAxIDIwLjAzMi00LjIzMmMxMi42MjIgMCAyNS4yMzkgNC44MTIgMzQuODcxIDE0LjQ0MyAxNC44NDEgMTQuODQxIDE4LjIzOSAzNi43ODEgMTAuMjE1IDU0Ljg4OWExOTYuMjU3IDE5Ni4yNTcgMCAwIDAgNTcuMTMgMjMuNjczYzcuMTI4LTE4LjQ3OSAyNS4wNDYtMzEuNTk2IDQ2LjAzOC0zMS41OTYgMjAuOTkyIDAgMzguOTEgMTMuMTE1IDQ2LjAzNyAzMS41OTZhMTk2LjIzNCAxOTYuMjM0IDAgMCAwIDU3LjEzMi0yMy42NzVjLTguMDIzLTE4LjEwNi00LjYyNi00MC4wNDYgMTAuMjE2LTU0Ljg4NyA5LjYyOS05LjYzMiAyMi4yNDgtMTQuNDQ0IDM0Ljg2OC0xNC40NDQgNi44MzYgMCAxMy42NyAxLjQxMSAyMC4wMzMgNC4yMzNhMTk2LjMxOCAxOTYuMzE4IDAgMCAwIDIzLjY5Mi01Ny4xMjhjLTE4LjQ5OC03LjExOS0zMS42MjktMjUuMDQ4LTMxLjYyOS00Ni4wNTR6TTI1Ni45IDMzNS45Yy00NC4zIDAtODAtMzUuOS04MC04MCAwLTQ0LjEwMSAzNS43LTgwIDgwLTgwIDQ0LjI5OSAwIDgwIDM1Ljg5OSA4MCA4MCAwIDQ0LjEtMzUuNzAxIDgwLTgwIDgweiIvPjwvc3ZnPg==')",
@@ -8917,11 +8919,16 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
         "transform": "rotate(90deg)"
     } size:CGSizeMake(15, 14)],
     
-    imageLeaf = [CPImage imageWithCSSDictionary:@{
-        "-webkit-mask-image": svgRadioDot,
-        "mask-image": svgRadioDot,
-        "background-color": A3ColorActiveText
-    } size:CGSizeMake(9, 9)],
+    /*
+        2026-12-07: A branch row was marked with the radio button's dot. As in AppKit, it is
+        marked with a right-pointing chevron, in the colour of the row's text: the text colour,
+        the selected text colour in a selected row of a focused column, and black in any
+        selected row of a HUD window. image-control-leaf is the image of an unselected row and
+        image-control-leaf-pressed that of a selected row; their states mirror those of the
+        table data view's text-color.
+    */
+    imageLeaf = A3MaskIconOfSize(svgChevronRight, A3ColorActiveText, CGSizeMake(10, 10)),
+    imageLeafPressed = A3MaskIconOfSize(svgChevronRight, A3CPColorDefaultText, CGSizeMake(10, 10)),
 
     // --- HUD IMAGES (White) ---
     imageResizeHUD = [CPImage imageWithCSSDictionary:@{
@@ -8937,11 +8944,8 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
         "transform": "rotate(90deg)"
     } size:CGSizeMake(15, 14)],
     
-    imageLeafHUD = [CPImage imageWithCSSDictionary:@{
-        "-webkit-mask-image": svgRadioDot,
-        "mask-image": svgRadioDot,
-        "background-color": @"#FFFFFF"
-    } size:CGSizeMake(9, 9)],
+    imageLeafHUD = A3MaskIconOfSize(svgChevronRight, [CPColor whiteColor], CGSizeMake(10, 10)),
+    imageLeafPressedHUD = A3MaskIconOfSize(svgChevronRight, [CPColor blackColor], CGSizeMake(10, 10)),
 
     themedBrowser =
     [
@@ -8953,6 +8957,7 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
      ["image-control-resize",        imageResize],
      ["image-control-leaf",          imageLeaf],
      ["image-control-leaf-pressed",  imageLeaf],
+     ["image-control-leaf-pressed",  imageLeafPressed,           [CPThemeStateFirstResponder, CPThemeStateKeyWindow]],
 
      // The divider after each column, the colour of the dividers between table rows.
      ["column-divider-color",        A3CPColorTableDivider],
@@ -8964,7 +8969,8 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
      // Images
      ["image-control-resize",        imageResizeHUD,             CPThemeStateHUD],
      ["image-control-leaf",          imageLeafHUD,               CPThemeStateHUD],
-     ["image-control-leaf-pressed",  imageLeafHUD,               CPThemeStateHUD],
+     ["image-control-leaf-pressed",  imageLeafPressedHUD,        CPThemeStateHUD],
+     ["image-control-leaf-pressed",  imageLeafPressedHUD,        [CPThemeStateHUD, CPThemeStateFirstResponder, CPThemeStateKeyWindow]],
      ["column-divider-color",        [CPColor colorWithWhite:1.0 alpha:0.15], CPThemeStateHUD],
     ];
 
