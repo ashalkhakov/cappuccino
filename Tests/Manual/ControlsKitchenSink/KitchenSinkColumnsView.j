@@ -1,0 +1,68 @@
+/*
+ * KitchenSinkColumnsView.j
+ * ControlsKitchenSink
+ *
+ * Copyright (c) 2026 Daniel Böhringer, David Richardson
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+@import <Foundation/Foundation.j>
+@import <AppKit/AppKit.j>
+
+/*
+    A view that holds two columns side by side. It gives each column half of the width left by
+    the three margins, so the columns keep equal widths at any window width. Each column keeps
+    its top edge and its height.
+
+    Autoresizing masks only approximate an equal split, because a view shares a change of width
+    among its flexible margins and its width in proportion to their sizes.
+*/
+@implementation KitchenSinkColumnsView : CPView
+{
+    CPView  _leftColumn;
+    CPView  _rightColumn;
+    float   _margin;
+}
+
+- (void)setLeftColumn:(CPView)aLeftView rightColumn:(CPView)aRightView margin:(float)aMargin
+{
+    _leftColumn = aLeftView;
+    _rightColumn = aRightView;
+    _margin = aMargin;
+
+    [self addSubview:_leftColumn];
+    [self addSubview:_rightColumn];
+    [self resizeSubviewsWithOldSize:[self frameSize]];
+}
+
+- (void)resizeSubviewsWithOldSize:(CGSize)anOldSize
+{
+    if (!_leftColumn || !_rightColumn)
+        return;
+
+    var columnWidth = FLOOR((CGRectGetWidth([self bounds]) - 3.0 * _margin) / 2.0),
+        leftFrame = [_leftColumn frame],
+        rightFrame = [_rightColumn frame];
+
+    [_leftColumn setFrame:CGRectMake(_margin, CGRectGetMinY(leftFrame), columnWidth, CGRectGetHeight(leftFrame))];
+    [_rightColumn setFrame:CGRectMake(2.0 * _margin + columnWidth, CGRectGetMinY(rightFrame), columnWidth, CGRectGetHeight(rightFrame))];
+}
+
+@end

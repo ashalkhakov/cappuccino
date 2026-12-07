@@ -41,6 +41,7 @@
 @import "KitchenSinkTabViewController.j"
 @import "KitchenSinkToolbarController.j"
 @import "ControlsTabViewController.j"
+@import "SegmentedTabViewController.j"
 @import "SizesTabViewController.j"
 @import "DataRulesTabViewController.j"
 @import "OutlineTabViewController.j"
@@ -119,6 +120,7 @@ var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNam
 
     _tabControllers = [
         [[ControlsTabViewController alloc] init],
+        [[SegmentedTabViewController alloc] init],
         [[SizesTabViewController alloc] init],
         [[DataRulesTabViewController alloc] init],
         [[OutlineTabViewController alloc] init],

@@ -27,6 +27,7 @@
 @import <AppKit/AppKit.j>
 
 @import "KitchenSinkTabViewController.j"
+@import "KitchenSinkColumnsView.j"
 
 @implementation PopoverContentController : CPViewController
 {
@@ -43,45 +44,6 @@
 
     [view addSubview:label];
     [self setView:view];
-}
-
-@end
-
-/*
-    The view of the Controls tab. It holds two boxes side by side and gives each half of the width
-    left by the three margins, so the boxes keep equal widths at any window width. Autoresizing
-    masks only approximate an equal split, because a view shares a change of width among its
-    flexible margins and its width in proportion to their sizes.
-*/
-@implementation _ControlsTabColumnsView : CPView
-{
-    CPView  _leftColumn;
-    CPView  _rightColumn;
-    float   _margin;
-}
-
-- (void)setLeftColumn:(CPView)aLeftView rightColumn:(CPView)aRightView margin:(float)aMargin
-{
-    _leftColumn = aLeftView;
-    _rightColumn = aRightView;
-    _margin = aMargin;
-
-    [self addSubview:_leftColumn];
-    [self addSubview:_rightColumn];
-    [self resizeSubviewsWithOldSize:[self frameSize]];
-}
-
-- (void)resizeSubviewsWithOldSize:(CGSize)anOldSize
-{
-    if (!_leftColumn || !_rightColumn)
-        return;
-
-    var columnWidth = FLOOR((CGRectGetWidth([self bounds]) - 3.0 * _margin) / 2.0),
-        leftFrame = [_leftColumn frame],
-        rightFrame = [_rightColumn frame];
-
-    [_leftColumn setFrame:CGRectMake(_margin, CGRectGetMinY(leftFrame), columnWidth, CGRectGetHeight(leftFrame))];
-    [_rightColumn setFrame:CGRectMake(2.0 * _margin + columnWidth, CGRectGetMinY(rightFrame), columnWidth, CGRectGetHeight(rightFrame))];
 }
 
 @end
@@ -103,7 +65,7 @@
 
 - (void)loadView
 {
-    var containerView = [[_ControlsTabColumnsView alloc] initWithFrame:CGRectMake(0.0, 0.0, 560.0, 460.0)],
+    var containerView = [[KitchenSinkColumnsView alloc] initWithFrame:CGRectMake(0.0, 0.0, 560.0, 460.0)],
         margin = 15.0,
         availableWidth = CGRectGetWidth([containerView bounds]),
         boxWidth = (availableWidth - (margin * 3.0)) / 2.0,
