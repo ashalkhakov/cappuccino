@@ -64,6 +64,9 @@ var SegmentedTabMargin          = 15.0,
     CPTextField         _actionField;
 
     CPSegmentedControl  _inspectedControl;
+    CPScrollView        _inspectedScrollView;
+    CPTextField         _inspectedCaption;
+    int                 _inspectedSelection;
     CPTextField         _countField;
     CPStepper           _countStepper;
     CPPopUpButton       _trackingPopUp;
@@ -300,7 +303,17 @@ var SegmentedTabMargin          = 15.0,
 
     [box setTitle:@"Inspector"];
 
-    y = [self _addCaption:@"Inspected control" toView:content atY:y];
+    /*
+        The caption above the inspected control names the selected segment and says whether it
+        is out of view. Its value is bound to selectionCaption (see Selection Binding).
+    */
+    _inspectedCaption = [CPTextField labelWithTitle:@""];
+    [_inspectedCaption setFont:[CPFont systemFontOfSize:11.0]];
+    [_inspectedCaption setTextColor:[CPColor secondaryLabelColor]];
+    [_inspectedCaption setFrame:CGRectMake(SegmentedTabInnerX, y, aWidth - 2.0 * SegmentedTabInnerX, SegmentedTabCaptionHeight)];
+    [_inspectedCaption setAutoresizingMask:CPViewWidthSizable];
+    [content addSubview:_inspectedCaption];
+    y += SegmentedTabCaptionHeight + 2.0;
 
     _inspectedControl = [[CPSegmentedControl alloc] initWithFrame:CGRectMake(0.0, 0.0, 0.0, SegmentedTabControlHeight)];
     [_inspectedControl setSegmentCount:3];
@@ -319,17 +332,25 @@ var SegmentedTabMargin          = 15.0,
         The inspected control grows with each segment added, and soon becomes wider than the box.
         It is the document view of a scroll view as wide as the box, which scrolls horizontally
         only, so the control can grow without moving anything else in the tab.
-    */
-    var scrollerHeight = [CPScroller scrollerWidth],
-        scrollView = [[CPScrollView alloc] initWithFrame:CGRectMake(SegmentedTabInnerX, y, aWidth - 2.0 * SegmentedTabInnerX, SegmentedTabControlHeight + scrollerHeight)];
 
-    [scrollView setHasVerticalScroller:NO];
-    [scrollView setHasHorizontalScroller:YES];
-    [scrollView setAutohidesScrollers:YES];
-    [scrollView setBorderType:CPNoBorder];
-    [scrollView setAutoresizingMask:CPViewWidthSizable];
-    [scrollView setDocumentView:_inspectedControl];
-    [content addSubview:scrollView];
+        The scroll view uses legacy scrollers. The global style follows the browser, and overlay
+        scrollers show only while the user scrolls, which gives no sign that the control is wider
+        than the box. A legacy scroller that hides automatically shows exactly when the control
+        overflows.
+    */
+    var scrollerHeight = [CPScroller scrollerWidth];
+
+    _inspectedScrollView = [[CPScrollView alloc] initWithFrame:CGRectMake(SegmentedTabInnerX, y, aWidth - 2.0 * SegmentedTabInnerX, SegmentedTabControlHeight + scrollerHeight)];
+    [_inspectedScrollView setScrollerStyle:CPScrollerStyleLegacy];
+    [_inspectedScrollView setHasVerticalScroller:NO];
+    [_inspectedScrollView setHasHorizontalScroller:YES];
+    [_inspectedScrollView setAutohidesScrollers:YES];
+    [_inspectedScrollView setBorderType:CPNoBorder];
+    [_inspectedScrollView setAutoresizingMask:CPViewWidthSizable];
+    [_inspectedScrollView setDocumentView:_inspectedControl];
+    [content addSubview:_inspectedScrollView];
+
+    [self _bindInspectedSelection];
     y += SegmentedTabControlHeight + scrollerHeight + SegmentedTabRowGap;
 
     // Control-wide settings
@@ -466,6 +487,8 @@ var SegmentedTabMargin          = 15.0,
     [_tagField setStringValue:[CPString stringWithFormat:@"%d", [_inspectedControl tagForSegment:segment]]];
     [_enabledCheckBox setState:[_inspectedControl isEnabledForSegment:segment] ? CPOnState : CPOffState];
     [_selectedCheckBox setState:[_inspectedControl isSelectedForSegment:segment] ? CPOnState : CPOffState];
+
+    [self _synchronizeInspectedSelection];
 }
 
 // --------------------------------------------------------------------------------
@@ -506,6 +529,13 @@ var SegmentedTabMargin          = 15.0,
     }
 
     [self _refreshInspector];
+
+    /*
+        A new segment may lie beyond the right edge. Flashing the scrollers draws the eye to the
+        change.
+    */
+    if (newCount > oldCount)
+        [_inspectedScrollView flashScrollers];
 }
 
 - (void)trackingModeChanged:(id)sender
@@ -514,14 +544,19 @@ var SegmentedTabMargin          = 15.0,
     [self _refreshInspector];
 }
 
+/*
+    The fields edit the chosen segment, so the segment is scrolled into view first.
+*/
 - (void)segmentChosen:(id)sender
 {
+    [_inspectedControl scrollRectToVisible:[_inspectedControl frameForSegment:[self _inspectedSegment]]];
     [self _refreshInspector];
 }
 
 - (void)labelChanged:(id)sender
 {
     [_inspectedControl setLabel:[sender stringValue] forSegment:[self _inspectedSegment]];
+    [self _refreshInspector];
 }
 
 - (void)widthChanged:(id)sender
@@ -547,6 +582,100 @@ var SegmentedTabMargin          = 15.0,
 {
     [_inspectedControl setSelected:[sender state] === CPOnState forSegment:[self _inspectedSegment]];
     [self _refreshInspector];
+}
+
+// --------------------------------------------------------------------------------
+// Selection Binding
+// --------------------------------------------------------------------------------
+
+/*
+    The inspected control's selectedIndex binding is bound to inspectedSelection. A click on the
+    control sets inspectedSelection through the binding; a change of inspectedSelection selects a
+    segment of the control. This uses CPSegmentedControl's selection binding in both directions.
+
+    The caption's value binding is bound to selectionCaption, which depends on
+    inspectedSelection. It also depends on what part of the control is visible, which changes when
+    the user scrolls or the control changes width. Those changes are not key-value observable, so
+    the controller announces a change of selectionCaption itself (_selectionCaptionDidChange).
+*/
+- (void)_bindInspectedSelection
+{
+    _inspectedSelection = [_inspectedControl selectedSegment];
+
+    [_inspectedControl bind:CPSelectedIndexBinding toObject:self withKeyPath:@"inspectedSelection" options:nil];
+    [_inspectedCaption bind:CPValueBinding toObject:self withKeyPath:@"selectionCaption" options:nil];
+
+    var clipView = [_inspectedScrollView contentView];
+
+    [clipView setPostsBoundsChangedNotifications:YES];
+    [[CPNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(_inspectedVisibleRectDidChange:)
+                                                 name:CPViewBoundsDidChangeNotification
+                                               object:clipView];
+}
+
+- (int)inspectedSelection
+{
+    return _inspectedSelection;
+}
+
+- (void)setInspectedSelection:(int)aSegment
+{
+    _inspectedSelection = aSegment;
+}
+
++ (CPSet)keyPathsForValuesAffectingSelectionCaption
+{
+    return [CPSet setWithObjects:@"inspectedSelection"];
+}
+
+/*
+    The selected segment, and whether it is out of view. With select any, selectedSegment is the
+    segment pressed last. A momentary control keeps no selection.
+*/
+- (CPString)selectionCaption
+{
+    if ([_inspectedControl trackingMode] === CPSegmentSwitchTrackingMomentary)
+        return @"Inspected control (momentary: no lasting selection)";
+
+    var segment = _inspectedSelection;
+
+    if (segment < 0 || segment >= [_inspectedControl segmentCount] || ![_inspectedControl isSelectedForSegment:segment])
+        return @"Inspected control (no segment selected)";
+
+    var segmentFrame = [_inspectedControl frameForSegment:segment],
+        visibleRect = [_inspectedScrollView documentVisibleRect],
+        name = [_inspectedControl labelForSegment:segment] || [CPString stringWithFormat:@"Segment %d", segment],
+        where = @"";
+
+    if (!CGRectIntersectsRect(visibleRect, segmentFrame))
+        where = @", out of view";
+    else if (!CGRectContainsRect(visibleRect, segmentFrame))
+        where = @", partly out of view";
+
+    return [CPString stringWithFormat:@"Inspected control (%@ selected%@)", name, where];
+}
+
+/*
+    A change the binding does not see: the inspector changed the selection, the segments or the
+    tracking mode through the control's API. Setting inspectedSelection through key-value coding
+    tells the binding and the caption.
+*/
+- (void)_synchronizeInspectedSelection
+{
+    [self setValue:[_inspectedControl selectedSegment] forKey:@"inspectedSelection"];
+    [self _selectionCaptionDidChange];
+}
+
+- (void)_inspectedVisibleRectDidChange:(CPNotification)aNotification
+{
+    [self _selectionCaptionDidChange];
+}
+
+- (void)_selectionCaptionDidChange
+{
+    [self willChangeValueForKey:@"selectionCaption"];
+    [self didChangeValueForKey:@"selectionCaption"];
 }
 
 @end

@@ -103,6 +103,14 @@ var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNam
 - (void)_configureWindow:(CPWindow)aWindow
 {
     [aWindow setMinSize:CGSizeMake(520.0, 420.0)];
+
+    /*
+        The views in the window change after it first becomes key: a tab's views enter the
+        window only when the tab is selected. The window therefore rebuilds its key view loop from the views' positions whenever its views have
+        changed, so Tab moves through the views of the tab on show.
+    */
+    [aWindow setAutorecalculatesKeyViewLoop:YES];
+
     [self _updateWindowTitleForWindow:aWindow];
     [self _applyAppearanceChoiceToWindow:aWindow];
 
