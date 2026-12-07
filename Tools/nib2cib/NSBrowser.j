@@ -39,9 +39,15 @@
         _minColumnWidth = [aCoder decodeFloatForKey:@"NSMinColumnWidth"];
         _rowHeight = [aCoder decodeFloatForKey:@"NSBrowserRowHeight"];
 
+        /*
+            2026-12-07: A browser from a cib drew white text on the selected row of a column
+            without focus, on the theme's light grey. The prototype view set white as its own
+            text colour for every selected data view, which replaced the theme's colour for a
+            row selected without focus. CPBrowser's own prototype view had the same override,
+            now removed; the theme gives both colours, so this one sets none either.
+        */
         _prototypeView = [[CPTextField alloc] initWithFrame:CGRectMakeZero()];
         [_prototypeView setVerticalAlignment:CPCenterVerticalTextAlignment];
-        [_prototypeView setValue:[CPColor whiteColor] forThemeAttribute:"text-color" inState:CPThemeStateSelectedDataView];
         [_prototypeView setLineBreakMode:CPLineBreakByTruncatingTail];
     }
 
