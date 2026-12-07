@@ -35,7 +35,7 @@
       HUD mode and whether the controls are enabled. The View menu changes the state of the key
       window.
     - KitchenSinkTabViewController is the base class of the tab controllers. Each tab
-      (Controls, Segmented, Sizes, Data & Rules, Outline, Dates) has its own subclass.
+      (Controls, Segmented, Sizes, Data & Rules, Outline, Browser, Dates) has its own subclass.
 */
 
 @import <Foundation/Foundation.j>

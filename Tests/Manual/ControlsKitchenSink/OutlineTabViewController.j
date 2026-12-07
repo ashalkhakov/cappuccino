@@ -27,6 +27,7 @@
 @import <AppKit/AppKit.j>
 
 @import "KitchenSinkTabViewController.j"
+@import "KitchenSinkSampleTree.j"
 
 @implementation OutlineTabViewController : KitchenSinkTabViewController
 {
@@ -39,28 +40,7 @@
 
     if (self)
     {
-        _outlineData = [
-            [CPDictionary dictionaryWithObjectsAndKeys:
-                @"Filesystem Root", @"name",
-                [
-                    [CPDictionary dictionaryWithObjectsAndKeys:@"Applications", @"name", [], @"children"],
-                    [CPDictionary dictionaryWithObjectsAndKeys:@"Library", @"name",
-                        [
-                            [CPDictionary dictionaryWithObjectsAndKeys:@"Fonts", @"name", [], @"children"],
-                            [CPDictionary dictionaryWithObjectsAndKeys:@"Frameworks", @"name", [], @"children"]
-                        ], @"children"],
-                    [CPDictionary dictionaryWithObjectsAndKeys:@"Users", @"name",
-                        [
-                            [CPDictionary dictionaryWithObjectsAndKeys:@"Guest", @"name", [], @"children"],
-                            [CPDictionary dictionaryWithObjectsAndKeys:@"Admin", @"name",
-                                [
-                                    [CPDictionary dictionaryWithObjectsAndKeys:@"Documents", @"name", [], @"children"],
-                                    [CPDictionary dictionaryWithObjectsAndKeys:@"Pictures", @"name", [], @"children"]
-                                ], @"children"]
-                        ], @"children"]
-                ], @"children"
-            ]
-        ];
+        _outlineData = KitchenSinkSampleTree();
     }
 
     return self;

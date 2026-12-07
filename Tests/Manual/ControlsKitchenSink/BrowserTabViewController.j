@@ -1,0 +1,257 @@
+/*
+ * BrowserTabViewController.j
+ * ControlsKitchenSink
+ *
+ * Copyright (c) 2026 Daniel Böhringer, David Richardson
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+/*
+    The Browser tab shows CPBrowser over the same sample tree as the Outline tab, so the two
+    ways of navigating one hierarchy can be compared, and so the browser's columns, selection
+    and scrollers can be checked against the theme in each appearance and in HUD mode.
+
+    A browser shows one column for each level of the path to the selection. Its delegate is
+    item-based, as in AppKit: rootItemForBrowser: gives the root, numberOfChildrenOfItem: and
+    child:ofItem: give each column's items, isLeafItem: says which items open no further
+    column, and objectValueForItem: gives the text of a row.
+
+    Below the browser, check boxes change the selection settings, and fields show the selection,
+    the path to it, and the last action. The path is built here from the selected row of each
+    column, because CPBrowser has no path API yet (AppKit's path, setPath: and pathSeparator).
+*/
+
+@import <Foundation/Foundation.j>
+@import <AppKit/AppKit.j>
+
+@import "KitchenSinkTabViewController.j"
+@import "KitchenSinkSampleTree.j"
+
+var BrowserTabMargin        = 20.0,
+    BrowserTabBrowserHeight = 220.0,
+    BrowserTabFieldHeight   = 25.0,
+    BrowserTabRowGap        = 10.0,
+    BrowserTabLabelWidth    = 85.0;
+
+@implementation BrowserTabViewController : KitchenSinkTabViewController
+{
+    CPArray     _tree;
+    CPBrowser   _browser;
+    CPTextField _selectionField;
+    CPTextField _pathField;
+    CPTextField _actionField;
+}
+
+- (id)init
+{
+    self = [super init];
+
+    if (self)
+        _tree = KitchenSinkSampleTree();
+
+    return self;
+}
+
+- (CPString)tabIdentifier
+{
+    return @"Browser";
+}
+
+- (CPString)tabLabel
+{
+    return @"Browser";
+}
+
+- (void)loadView
+{
+    var containerView = [[CPView alloc] initWithFrame:CGRectMake(0.0, 0.0, 560.0, 460.0)],
+        width = CGRectGetWidth([containerView bounds]) - 2.0 * BrowserTabMargin,
+        y = BrowserTabMargin;
+
+    _browser = [[CPBrowser alloc] initWithFrame:CGRectMake(BrowserTabMargin, y, width, BrowserTabBrowserHeight)];
+    [_browser setAutoresizingMask:CPViewWidthSizable];
+    [_browser setDelegate:self];
+    [_browser setTarget:self];
+    [_browser setAction:@selector(browserClicked:)];
+    [_browser setDoubleAction:@selector(browserDoubleClicked:)];
+    [containerView addSubview:_browser];
+    y += BrowserTabBrowserHeight + BrowserTabRowGap;
+
+    /*
+        The selection settings. A change applies to the next selection the user makes.
+    */
+    var x = BrowserTabMargin;
+
+    x = [self _addCheckBox:@"Multiple selection" state:[_browser allowsMultipleSelection] action:@selector(toggleMultipleSelection:) toView:containerView atX:x y:y];
+    x = [self _addCheckBox:@"Empty selection" state:[_browser allowsEmptySelection] action:@selector(toggleEmptySelection:) toView:containerView atX:x y:y];
+    x = [self _addCheckBox:@"Autohide scroller" state:[_browser autohidesScroller] action:@selector(toggleAutohidesScroller:) toView:containerView atX:x y:y];
+    y += BrowserTabFieldHeight + BrowserTabRowGap;
+
+    _selectionField = [self _addField:@"Selection:" toView:containerView atY:y width:width];
+    y += BrowserTabFieldHeight + BrowserTabRowGap;
+
+    _pathField = [self _addField:@"Path:" toView:containerView atY:y width:width];
+    y += BrowserTabFieldHeight + BrowserTabRowGap;
+
+    _actionField = [self _addField:@"Last action:" toView:containerView atY:y width:width];
+
+    [self setView:containerView];
+
+    [_browser loadColumnZero];
+    [self _showSelection];
+}
+
+- (float)_addCheckBox:(CPString)aTitle state:(BOOL)isOn action:(SEL)anAction toView:(CPView)aView atX:(float)x y:(float)y
+{
+    var checkBox = [CPCheckBox checkBoxWithTitle:aTitle];
+
+    [checkBox setState:isOn ? CPOnState : CPOffState];
+    [checkBox setTarget:self];
+    [checkBox setAction:anAction];
+    [checkBox sizeToFit];
+    [checkBox setFrameOrigin:CGPointMake(x, y + 3.0)];
+    [aView addSubview:checkBox];
+
+    return x + CGRectGetWidth([checkBox frame]) + 20.0;
+}
+
+/*
+    A read-only field with a label in front of it.
+*/
+- (CPTextField)_addField:(CPString)aLabel toView:(CPView)aView atY:(float)y width:(float)aWidth
+{
+    var label = [CPTextField labelWithTitle:aLabel],
+        field = [[CPTextField alloc] initWithFrame:CGRectMake(BrowserTabMargin + BrowserTabLabelWidth, y, aWidth - BrowserTabLabelWidth, BrowserTabFieldHeight)];
+
+    [label setFrameOrigin:CGPointMake(BrowserTabMargin, y + 4.0)];
+    [aView addSubview:label];
+
+    [field setEditable:NO];
+    [field setSelectable:YES];
+    [field setBezeled:YES];
+    [field setAutoresizingMask:CPViewWidthSizable];
+    [aView addSubview:field];
+
+    return field;
+}
+
+// --------------------------------------------------------------------------------
+// CPBrowserDelegate
+// --------------------------------------------------------------------------------
+
+- (id)rootItemForBrowser:(CPBrowser)aBrowser
+{
+    return _tree[0];
+}
+
+- (CPInteger)browser:(CPBrowser)aBrowser numberOfChildrenOfItem:(id)anItem
+{
+    return [[anItem objectForKey:@"children"] count];
+}
+
+- (id)browser:(CPBrowser)aBrowser child:(CPInteger)anIndex ofItem:(id)anItem
+{
+    return [[anItem objectForKey:@"children"] objectAtIndex:anIndex];
+}
+
+- (BOOL)browser:(CPBrowser)aBrowser isLeafItem:(id)anItem
+{
+    return [[anItem objectForKey:@"children"] count] === 0;
+}
+
+- (id)browser:(CPBrowser)aBrowser objectValueForItem:(id)anItem
+{
+    return [anItem objectForKey:@"name"];
+}
+
+- (void)browserSelectionDidChange:(CPBrowser)aBrowser
+{
+    [self _showSelection];
+}
+
+// --------------------------------------------------------------------------------
+// Actions
+// --------------------------------------------------------------------------------
+
+- (void)browserClicked:(id)sender
+{
+    var column = [sender selectedColumn];
+
+    [_actionField setStringValue:[CPString stringWithFormat:@"Click: column %d, row %d", column, [sender selectedRowInColumn:column]]];
+}
+
+- (void)browserDoubleClicked:(id)sender
+{
+    var item = [sender selectedItem];
+
+    [_actionField setStringValue:[CPString stringWithFormat:@"Double click: %@", item ? [item objectForKey:@"name"] : @"(no item)"]];
+}
+
+- (void)toggleMultipleSelection:(id)sender
+{
+    [_browser setAllowsMultipleSelection:[sender state] === CPOnState];
+}
+
+- (void)toggleEmptySelection:(id)sender
+{
+    [_browser setAllowsEmptySelection:[sender state] === CPOnState];
+}
+
+- (void)toggleAutohidesScroller:(id)sender
+{
+    [_browser setAutohidesScroller:[sender state] === CPOnState];
+}
+
+// --------------------------------------------------------------------------------
+// Selection and Path
+// --------------------------------------------------------------------------------
+
+/*
+    The names of the selected items in the last selected column, and the path to them: the
+    name of the selected row in each column up to that column.
+*/
+- (void)_showSelection
+{
+    var names = [],
+        enumerator = [[_browser selectedItems] objectEnumerator],
+        item;
+
+    while ((item = [enumerator nextObject]) !== nil)
+        names.push([item objectForKey:@"name"]);
+
+    [_selectionField setStringValue:names.length ? names.sort().join(@", ") : @"(none)"];
+
+    var path = [],
+        lastColumn = [_browser selectedColumn];
+
+    for (var column = 0; column <= lastColumn; column++)
+    {
+        var row = [_browser selectedRowInColumn:column];
+
+        if (row < 0)
+            break;
+
+        path.push([[_browser itemAtRow:row inColumn:column] objectForKey:@"name"]);
+    }
+
+    [_pathField setStringValue:@"/" + path.join(@"/")];
+}
+
+@end

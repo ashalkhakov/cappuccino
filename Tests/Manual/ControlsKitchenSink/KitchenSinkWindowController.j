@@ -45,6 +45,7 @@
 @import "SizesTabViewController.j"
 @import "DataRulesTabViewController.j"
 @import "OutlineTabViewController.j"
+@import "BrowserTabViewController.j"
 @import "DatesTabViewController.j"
 
 var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNameDarkAqua, nil],
@@ -132,6 +133,7 @@ var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNam
         [[SizesTabViewController alloc] init],
         [[DataRulesTabViewController alloc] init],
         [[OutlineTabViewController alloc] init],
+        [[BrowserTabViewController alloc] init],
         [[DatesTabViewController alloc] init]
     ];
 
