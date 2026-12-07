@@ -35,12 +35,19 @@
       View > Appearance.
     - Style sets the window's style: Normal or HUD. A change of style replaces the window, and
       the new window's toolbar builds new controls that show the new state.
+    - Controls enables or disables the controls of every tab. View > Controls Enabled changes
+      the same state without a new window, so the window controller tells this controller to
+      update the control (controlsEnabledDidChange).
 
-    Style and Appearance are select-one segmented controls with a text label on each segment.
+    Controls, Style and Appearance are select-one segmented controls with a text label on each segment.
     In AppKit each is an NSToolbarItemGroup with a select-one selection mode, which AppKit draws
     as a segmented control. Cappuccino has no CPToolbarItemGroup yet, so a plain toolbar item
     takes the segmented control as its view. The control's API is the same in both forms.
     Images on the segments wait for the cell-based CPSegmentedControl.
+
+    The default window width fits every item. In a narrower window the toolbar moves items into
+    its overflow menu, lowest visibility priority first: Colors, then Appearance. Controls and
+    Style stay visible longest.
 
     The segments have no tool tips of their own, because CPSegmentedControl has no
     setToolTip:forSegment: yet. Each toolbar item's tool tip names its choices.
@@ -49,16 +56,19 @@
 @import <Foundation/Foundation.j>
 @import <AppKit/AppKit.j>
 
-var KitchenSinkStyleItemIdentifier      = @"StyleItem",
+var KitchenSinkEnabledItemIdentifier    = @"EnabledItem",
+    KitchenSinkStyleItemIdentifier      = @"StyleItem",
     KitchenSinkAppearanceItemIdentifier = @"AppearanceItem",
     KitchenSinkColorsItemIdentifier     = @"ColorsItem",
+    KitchenSinkEnabledTitles            = [@"Enabled", @"Disabled"],
     KitchenSinkStyleTitles              = [@"Normal", @"HUD"],
     KitchenSinkAppearanceTitles         = [@"Light", @"Dark", @"Auto"],
     KitchenSinkSegmentedControlHeight   = 24.0;
 
 @implementation KitchenSinkToolbarController : CPObject
 {
-    id  _windowController;
+    id                  _windowController;
+    CPSegmentedControl  _enabledControl;
 }
 
 - (id)initWithWindowController:(id)aWindowController
@@ -92,7 +102,7 @@ var KitchenSinkStyleItemIdentifier      = @"StyleItem",
 
 - (CPArray)toolbarAllowedItemIdentifiers:(CPToolbar)aToolbar
 {
-    return [KitchenSinkStyleItemIdentifier, KitchenSinkAppearanceItemIdentifier, KitchenSinkColorsItemIdentifier, CPToolbarSpaceItemIdentifier, CPToolbarFlexibleSpaceItemIdentifier];
+    return [KitchenSinkEnabledItemIdentifier, KitchenSinkStyleItemIdentifier, KitchenSinkAppearanceItemIdentifier, KitchenSinkColorsItemIdentifier, CPToolbarSpaceItemIdentifier, CPToolbarFlexibleSpaceItemIdentifier];
 }
 
 /*
@@ -101,6 +111,8 @@ var KitchenSinkStyleItemIdentifier      = @"StyleItem",
 - (CPArray)toolbarDefaultItemIdentifiers:(CPToolbar)aToolbar
 {
     return [CPToolbarFlexibleSpaceItemIdentifier,
+            KitchenSinkEnabledItemIdentifier,
+            CPToolbarSpaceItemIdentifier,
             KitchenSinkStyleItemIdentifier,
             CPToolbarSpaceItemIdentifier,
             KitchenSinkAppearanceItemIdentifier,
@@ -112,13 +124,24 @@ var KitchenSinkStyleItemIdentifier      = @"StyleItem",
 {
     var item = [[CPToolbarItem alloc] initWithItemIdentifier:anItemIdentifier];
 
-    if (anItemIdentifier === KitchenSinkStyleItemIdentifier)
+    if (anItemIdentifier === KitchenSinkEnabledItemIdentifier)
+    {
+        _enabledControl = [self _segmentedControlWithTitles:KitchenSinkEnabledTitles
+                                            selectedSegment:[_windowController areControlsEnabled] ? 0 : 1
+                                                     action:@selector(chooseControlsEnabled:)];
+
+        [self _setControl:_enabledControl ofItem:item label:@"Controls"];
+        [item setVisibilityPriority:CPToolbarItemVisibilityPriorityHigh];
+        [item setToolTip:@"The controls of every tab in this window: Enabled, or Disabled."];
+    }
+    else if (anItemIdentifier === KitchenSinkStyleItemIdentifier)
     {
         var control = [self _segmentedControlWithTitles:KitchenSinkStyleTitles
                                         selectedSegment:[_windowController isHUD] ? 1 : 0
                                                  action:@selector(chooseWindowStyle:)];
 
         [self _setControl:control ofItem:item label:@"Style"];
+        [item setVisibilityPriority:CPToolbarItemVisibilityPriorityHigh];
         [item setToolTip:@"The style of this window: Normal, or HUD."];
     }
     else if (anItemIdentifier === KitchenSinkAppearanceItemIdentifier)
@@ -139,9 +162,18 @@ var KitchenSinkStyleItemIdentifier      = @"StyleItem",
         [item setTarget:CPApp];
         [item setAction:@selector(orderFrontColorPanel:)];
         [item setToolTip:@"Open the standard system Color Panel."];
+        [item setVisibilityPriority:CPToolbarItemVisibilityPriorityLow];
     }
 
     return item;
+}
+
+/*
+    Called by the window controller when the enabled state changes without a new window.
+*/
+- (void)controlsEnabledDidChange
+{
+    [_enabledControl setSelectedSegment:[_windowController areControlsEnabled] ? 0 : 1];
 }
 
 // --------------------------------------------------------------------------------
@@ -179,11 +211,20 @@ var KitchenSinkStyleItemIdentifier      = @"StyleItem",
     return control;
 }
 
+/*
+    A segmented control explains itself, so its item shows no label. The palette label still names
+    the item in the customization palette.
+
+    An item that overflows appears in the overflow menu under its label, so an overflowed
+    segmented control gives a blank entry, which also does nothing: CPToolbarItem has no
+    menuFormRepresentation yet (register FD-161). Appearance is the only segmented control that
+    can overflow, after Colors.
+*/
 - (void)_setControl:(CPControl)aControl ofItem:(CPToolbarItem)anItem label:(CPString)aLabel
 {
     var size = [aControl frame].size;
 
-    [anItem setLabel:aLabel];
+    [anItem setLabel:@""];
     [anItem setPaletteLabel:aLabel];
     [anItem setView:aControl];
     [anItem setMinSize:size];

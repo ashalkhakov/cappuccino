@@ -159,7 +159,7 @@ var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNam
 - (void)_recreateWindowForHUD:(BOOL)isHUD
 {
     var oldWindow = [self window],
-        frame = oldWindow ? [oldWindow frame] : CGRectMake(50.0, 50.0, 560.0, 500.0),
+        frame = oldWindow ? [oldWindow frame] : CGRectMake(50.0, 50.0, 680.0, 500.0),
         wasVisible = oldWindow ? [oldWindow isVisible] : YES,
         styleMask = [self _styleMaskForHUD:isHUD],
         newWindow = [[CPWindow alloc] initWithContentRect:frame styleMask:styleMask];
@@ -232,6 +232,7 @@ var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNam
 
     _areControlsEnabled = nextEnabled;
     [self _updateWindowTitleForWindow:[self window]];
+    [_toolbarController controlsEnabledDidChange];
 
     var count = [_tabControllers count];
     for (var i = 0; i < count; i++)
@@ -281,6 +282,14 @@ var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNam
 - (void)chooseWindowStyle:(id)sender
 {
     [self setHUD:[sender selectedTag] === 1];
+}
+
+/*
+    The Controls control's action. Segment 0 is Enabled.
+*/
+- (void)chooseControlsEnabled:(id)sender
+{
+    [self setControlsEnabled:[sender selectedTag] === 0];
 }
 
 - (int)appearanceChoice
