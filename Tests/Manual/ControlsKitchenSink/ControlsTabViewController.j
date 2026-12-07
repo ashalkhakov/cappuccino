@@ -47,6 +47,45 @@
 
 @end
 
+/*
+    The view of the Controls tab. It holds two boxes side by side and gives each half of the width
+    left by the three margins, so the boxes keep equal widths at any window width. Autoresizing
+    masks only approximate an equal split, because a view shares a change of width among its
+    flexible margins and its width in proportion to their sizes.
+*/
+@implementation _ControlsTabColumnsView : CPView
+{
+    CPView  _leftColumn;
+    CPView  _rightColumn;
+    float   _margin;
+}
+
+- (void)setLeftColumn:(CPView)aLeftView rightColumn:(CPView)aRightView margin:(float)aMargin
+{
+    _leftColumn = aLeftView;
+    _rightColumn = aRightView;
+    _margin = aMargin;
+
+    [self addSubview:_leftColumn];
+    [self addSubview:_rightColumn];
+    [self resizeSubviewsWithOldSize:[self frameSize]];
+}
+
+- (void)resizeSubviewsWithOldSize:(CGSize)anOldSize
+{
+    if (!_leftColumn || !_rightColumn)
+        return;
+
+    var columnWidth = FLOOR((CGRectGetWidth([self bounds]) - 3.0 * _margin) / 2.0),
+        leftFrame = [_leftColumn frame],
+        rightFrame = [_rightColumn frame];
+
+    [_leftColumn setFrame:CGRectMake(_margin, CGRectGetMinY(leftFrame), columnWidth, CGRectGetHeight(leftFrame))];
+    [_rightColumn setFrame:CGRectMake(2.0 * _margin + columnWidth, CGRectGetMinY(rightFrame), columnWidth, CGRectGetHeight(rightFrame))];
+}
+
+@end
+
 @implementation ControlsTabViewController : KitchenSinkTabViewController
 {
     CPPopover _popover;
@@ -64,7 +103,7 @@
 
 - (void)loadView
 {
-    var containerView = [[CPView alloc] initWithFrame:CGRectMake(0.0, 0.0, 560.0, 460.0)],
+    var containerView = [[_ControlsTabColumnsView alloc] initWithFrame:CGRectMake(0.0, 0.0, 560.0, 460.0)],
         margin = 15.0,
         availableWidth = CGRectGetWidth([containerView bounds]),
         boxWidth = (availableWidth - (margin * 3.0)) / 2.0,
@@ -78,8 +117,6 @@
     // --- LEFT BOX ---
     var leftBox = [[CPBox alloc] initWithFrame:CGRectMake(margin, boxTopY, boxWidth, 100.0)];
     [leftBox setTitle:@"Input & Controls"];
-    [leftBox setAutoresizingMask:CPViewMaxXMargin | CPViewMaxYMargin];
-    [containerView addSubview:leftBox];
 
     var leftContent = [leftBox contentView],
         currentY = startY;
@@ -91,6 +128,7 @@
     [pushButton setToolTip:@"Opens a standard CPAlert, or a HUD alert when HUD mode is active."];
     [pushButton setTarget:self];
     [pushButton setAction:@selector(performPushButtonAction:)];
+    [pushButton setAutoresizingMask:CPViewWidthSizable];
     [leftContent addSubview:pushButton];
     currentY += gapY;
 
@@ -100,6 +138,7 @@
     [gradientButton setToolTip:@"Shows a transient CPPopover anchored to this button."];
     [gradientButton setTarget:self];
     [gradientButton setAction:@selector(showPopover:)];
+    [gradientButton setAutoresizingMask:CPViewWidthSizable];
     [leftContent addSubview:gradientButton];
     currentY += gapY;
 
@@ -109,6 +148,7 @@
     [roundRectButton setToolTip:@"Demonstrates a document-modal sheet alert attached to the window."];
     [roundRectButton setTarget:self];
     [roundRectButton setAction:@selector(showSheetAlert:)];
+    [roundRectButton setAutoresizingMask:CPViewWidthSizable];
     [leftContent addSubview:roundRectButton];
     currentY += gapY + 5.0;
 
@@ -118,6 +158,7 @@
     [placeholderField setBezeled:YES];
     [placeholderField setPlaceholderString:@"Placeholder"];
     [placeholderField setToolTip:@"Type something here. It has a placeholder."];
+    [placeholderField setAutoresizingMask:CPViewWidthSizable];
     [leftContent addSubview:placeholderField];
     currentY += gapY;
 
@@ -126,28 +167,33 @@
     [textField setBezeled:YES];
     [textField setStringValue:@"Text Field"];
     [textField setToolTip:@"A standard editable text field."];
+    [textField setAutoresizingMask:CPViewWidthSizable];
     [leftContent addSubview:textField];
     currentY += gapY;
 
     var searchField = [[CPSearchField alloc] initWithFrame:CGRectMake(innerX, currentY, controlWidth, fieldHeight)];
     [searchField setPlaceholderString:@"Search..."];
     [searchField setToolTip:@"CPSearchField includes a search icon and clear button."];
+    [searchField setAutoresizingMask:CPViewWidthSizable];
     [leftContent addSubview:searchField];
     currentY += gapY;
 
     var tokenField = [[CPTokenField alloc] initWithFrame:CGRectMake(innerX, currentY, controlWidth, fieldHeight)];
     [tokenField setObjectValue:["Token", "Field"]];
     [tokenField setToolTip:@"CPTokenField tokenizes inputs separated by commas."];
+    [tokenField setAutoresizingMask:CPViewWidthSizable];
     [leftContent addSubview:tokenField];
     currentY += gapY + 20.0;
 
     // Sliders
     var tickSlider = [[CPSlider alloc] initWithFrame:CGRectMake(innerX, currentY, controlWidth - 40.0, 24.0)];
     [tickSlider setToolTip:@"A horizontal slider."];
+    [tickSlider setAutoresizingMask:CPViewWidthSizable];
     [leftContent addSubview:tickSlider];
 
     var vSlider = [[CPSlider alloc] initWithFrame:CGRectMake(innerX + controlWidth - 30.0, currentY - 5.0, 24.0, 60.0)];
     [vSlider setToolTip:@"A vertical slider."];
+    [vSlider setAutoresizingMask:CPViewMinXMargin];
     [leftContent addSubview:vSlider];
 
     var knob = [[CPSlider alloc] initWithFrame:CGRectMake(innerX, currentY + 25.0, 32.0, 32.0)];
@@ -183,8 +229,6 @@
         rightBox = [[CPBox alloc] initWithFrame:CGRectMake(rightBoxX, boxTopY, boxWidth, 100.0)];
 
     [rightBox setTitle:@"Selection & Status"];
-    [rightBox setAutoresizingMask:CPViewWidthSizable | CPViewMaxYMargin];
-    [containerView addSubview:rightBox];
 
     var rightContent = [rightBox contentView];
     currentY = startY;
@@ -194,6 +238,7 @@
     [datePicker setDatePickerStyle:CPTextFieldAndStepperDatePickerStyle];
     [datePicker setDateValue:[CPDate date]];
     [datePicker setToolTip:@"Pick a date using the stepper or type it in."];
+    [datePicker setAutoresizingMask:CPViewWidthSizable];
     [rightContent addSubview:datePicker];
     currentY += gapY;
 
@@ -202,6 +247,7 @@
     [comboBox setPlaceholderString:@"Combo Box"];
     [comboBox addItemsWithObjectValues:["Alpha", "Beta", "Gamma"]];
     [comboBox setToolTip:@"Type a new value or select one from the dropdown."];
+    [comboBox setAutoresizingMask:CPViewWidthSizable];
     [rightContent addSubview:comboBox];
     currentY += gapY;
 
@@ -210,6 +256,7 @@
     [pullDown addItemWithTitle:@"Action A"];
     [pullDown addItemWithTitle:@"Action B"];
     [pullDown setToolTip:@"A Pull Down menu executes actions."];
+    [pullDown setAutoresizingMask:CPViewWidthSizable];
     [rightContent addSubview:pullDown];
     currentY += gapY;
 
@@ -217,6 +264,7 @@
     [popUp addItemWithTitle:@"PopUp Item 1"];
     [popUp addItemWithTitle:@"PopUp Item 2"];
     [popUp setToolTip:@"A Pop Up Button is for selection."];
+    [popUp setAutoresizingMask:CPViewWidthSizable];
     [rightContent addSubview:popUp];
     currentY += gapY + 5.0;
 
@@ -266,6 +314,7 @@
     [levelInd setDoubleValue:3.0];
     [levelInd setLevelIndicatorStyle:CPDiscreteCapacityLevelIndicatorStyle];
     [levelInd setToolTip:@"Visualizes a discrete level (3 out of 5)."];
+    [levelInd setAutoresizingMask:CPViewWidthSizable];
     [rightContent addSubview:levelInd];
 
     var levelStepper = [[CPStepper alloc] initWithFrame:CGRectMake(alignRightX, currentY, stepperWidth, fieldHeight)];
@@ -274,6 +323,7 @@
     [levelStepper setDoubleValue:3.0];
     [levelStepper setValueWraps:NO];
     [levelStepper setToolTip:@"Adjust the level indicator."];
+    [levelStepper setAutoresizingMask:CPViewMinXMargin];
     [rightContent addSubview:levelStepper];
     [levelInd bind:CPValueBinding toObject:levelStepper withKeyPath:@"doubleValue" options:nil];
     currentY += gapY;
@@ -301,6 +351,7 @@
     [stepper setMinValue:0.0];
     [stepper setMaxValue:100.0];
     [stepper setDoubleValue:65.0];
+    [stepper setAutoresizingMask:CPViewMinXMargin];
     [rightContent addSubview:stepper];
 
     [circProg bind:CPValueBinding toObject:stepper withKeyPath:@"doubleValue" options:nil];
@@ -313,6 +364,7 @@
     [detProgress setMaxValue:100.0];
     [detProgress bind:CPValueBinding toObject:stepper withKeyPath:@"doubleValue" options:nil];
     [detProgress setToolTip:@"Determinate progress bar."];
+    [detProgress setAutoresizingMask:CPViewWidthSizable];
     [rightContent addSubview:detProgress];
     currentY += 20.0;
 
@@ -321,6 +373,7 @@
     [progressBar setIndeterminate:YES];
     [progressBar startAnimation:self];
     [progressBar setToolTip:@"Indeterminate progress bar."];
+    [progressBar setAutoresizingMask:CPViewWidthSizable];
     [rightContent addSubview:progressBar];
     currentY += gapY;
 
@@ -328,6 +381,7 @@
     [leftBox setFrameSize:CGSizeMake(boxWidth, maxHeight)];
     [rightBox setFrameSize:CGSizeMake(boxWidth, maxHeight)];
 
+    [containerView setLeftColumn:leftBox rightColumn:rightBox margin:margin];
     [self setView:containerView];
 }
 

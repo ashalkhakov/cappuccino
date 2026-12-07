@@ -28,36 +28,35 @@
     fixed when a window is created, so a change of HUD mode replaces the window and moves the tab
     view into the new window.
 
-    The toolbar's Appearance control sets the appearance of this window only: Light, Dark, or
-    Auto, which clears the window's appearance so that it follows the application. View >
-    Appearance sets the application's appearance. Two windows can so show the light and the dark
-    appearance side by side.
+    The window's appearance is its own: Light, Dark, or Auto, which clears the window's
+    appearance so that it follows the application. View > Appearance sets the application's
+    appearance. Two windows can so show the light and the dark appearance side by side.
+
+    A KitchenSinkToolbarController builds the toolbar. Its controls send their actions here.
 */
 
 @import <Foundation/Foundation.j>
 @import <AppKit/AppKit.j>
 
 @import "KitchenSinkTabViewController.j"
+@import "KitchenSinkToolbarController.j"
 @import "ControlsTabViewController.j"
 @import "SizesTabViewController.j"
 @import "DataRulesTabViewController.j"
 @import "OutlineTabViewController.j"
 @import "DatesTabViewController.j"
 
-var KitchenSinkAppearanceItemIdentifier = @"AppearanceItem",
-    KitchenSinkColorsItemIdentifier     = @"ColorsItem",
-    KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNameDarkAqua, nil],
-    KitchenSinkWindowAppearanceTitles   = [@"Light", @"Dark", @"Auto"],
-    KitchenSinkWindowAppearanceAuto     = 2,
-    KitchenSinkAppearanceControlHeight  = 24.0;
+var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNameDarkAqua, nil],
+    KitchenSinkWindowAppearanceAuto     = 2;
 
 @implementation KitchenSinkWindowController : CPWindowController
 {
-    BOOL        _isHUD;
-    BOOL        _areControlsEnabled;
-    int         _appearanceChoice;
-    CPTabView   _tabView;
-    CPArray     _tabControllers;
+    BOOL                            _isHUD;
+    BOOL                            _areControlsEnabled;
+    int                             _appearanceChoice;
+    CPTabView                       _tabView;
+    CPArray                         _tabControllers;
+    KitchenSinkToolbarController    _toolbarController;
 }
 
 - (id)initWithContentRect:(CGRect)aRect isHUD:(BOOL)isHUD enabled:(BOOL)isEnabled
@@ -72,6 +71,7 @@ var KitchenSinkAppearanceItemIdentifier = @"AppearanceItem",
         _isHUD = !!isHUD;
         _areControlsEnabled = !!isEnabled;
         _appearanceChoice = KitchenSinkWindowAppearanceAuto;
+        _toolbarController = [[KitchenSinkToolbarController alloc] initWithWindowController:self];
 
         [self _configureWindow:theWindow];
         [self _buildTabs];
@@ -105,10 +105,7 @@ var KitchenSinkAppearanceItemIdentifier = @"AppearanceItem",
     [self _updateWindowTitleForWindow:aWindow];
     [self _applyAppearanceChoiceToWindow:aWindow];
 
-    var toolbar = [[CPToolbar alloc] initWithIdentifier:@"KitchenSinkToolbar" + (_isHUD ? @"HUD" : @"Aqua")];
-    [toolbar setDelegate:self];
-    [toolbar setVisible:YES];
-    [aWindow setToolbar:toolbar];
+    [aWindow setToolbar:[_toolbarController makeToolbarForHUD:_isHUD]];
 }
 
 - (void)_buildTabs
@@ -171,6 +168,14 @@ var KitchenSinkAppearanceItemIdentifier = @"AppearanceItem",
         [_tabView removeFromSuperview];
 
     [self _configureWindow:newWindow];
+
+    /*
+        2026-12-07: The old window's frame was given to initWithContentRect: as a content rect.
+        The frame includes the title bar and the toolbar, so each replacement window grew by their
+        height. Setting the frame after the toolbar is in place keeps the outer frame, and the
+        content area takes the title bar and toolbar heights of the new style.
+    */
+    [newWindow setFrame:frame];
     [self setWindow:newWindow];
 
     if (_tabView)
@@ -266,88 +271,21 @@ var KitchenSinkAppearanceItemIdentifier = @"AppearanceItem",
 }
 
 // --------------------------------------------------------------------------------
-// Toolbar Delegate
-// --------------------------------------------------------------------------------
-
-- (CPArray)toolbarAllowedItemIdentifiers:(CPToolbar)aToolbar
-{
-    return [KitchenSinkAppearanceItemIdentifier, KitchenSinkColorsItemIdentifier, CPToolbarFlexibleSpaceItemIdentifier];
-}
-
-- (CPArray)toolbarDefaultItemIdentifiers:(CPToolbar)aToolbar
-{
-    return [CPToolbarFlexibleSpaceItemIdentifier, KitchenSinkAppearanceItemIdentifier, KitchenSinkColorsItemIdentifier];
-}
-
-- (CPToolbarItem)toolbar:(CPToolbar)aToolbar itemForItemIdentifier:(CPString)anItemIdentifier willBeInsertedIntoToolbar:(BOOL)flag
-{
-    var item = [[CPToolbarItem alloc] initWithItemIdentifier:anItemIdentifier];
-
-    if (anItemIdentifier === KitchenSinkAppearanceItemIdentifier)
-    {
-        var control = [self _makeAppearanceControl],
-            size = [control frame].size;
-
-        [item setLabel:@"Appearance"];
-        [item setPaletteLabel:@"Appearance"];
-        [item setView:control];
-        [item setMinSize:size];
-        [item setMaxSize:size];
-        [item setToolTip:@"The appearance of this window: Light, Dark, or Auto, which follows View > Appearance."];
-    }
-    else if (anItemIdentifier === KitchenSinkColorsItemIdentifier)
-    {
-        [item setLabel:@"Colors"];
-        [item setPaletteLabel:@"Colors"];
-        [item setImage:[CPImage imageNamed:CPImageNameColorPanel]];
-        [item setAlternateImage:[CPImage imageNamed:CPImageNameColorPanelHighlighted]];
-        [item setTarget:CPApp];
-        [item setAction:@selector(orderFrontColorPanel:)];
-        [item setToolTip:@"Open the standard system Color Panel."];
-    }
-
-    return item;
-}
-
-// --------------------------------------------------------------------------------
-// Window Appearance
+// Toolbar Actions
 // --------------------------------------------------------------------------------
 
 /*
-    The Appearance toolbar item is a select-one segmented control with a text label on each
-    segment. Images wait for the cell-based CPSegmentedControl.
-    In AppKit this is an NSToolbarItemGroup with a select-one selection mode, which AppKit draws as
-    a segmented control. Cappuccino has no CPToolbarItemGroup yet, so a plain toolbar item takes
-    the segmented control as its view. The control's API is the same in both forms.
-
-    The segments have no tool tips of their own, because CPSegmentedControl has no
-    setToolTip:forSegment: yet. The toolbar item's tool tip names the three choices.
+    The Style control's action. Segment 1 is HUD. The change replaces the window, so the control
+    that sent this action closes with its window.
 */
-- (CPSegmentedControl)_makeAppearanceControl
+- (void)chooseWindowStyle:(id)sender
 {
-    var count = KitchenSinkWindowAppearanceTitles.length,
-        control = [[CPSegmentedControl alloc] initWithFrame:CGRectMake(0.0, 0.0, 0.0, KitchenSinkAppearanceControlHeight)];
+    [self setHUD:[sender selectedTag] === 1];
+}
 
-    [control setSegmentCount:count];
-    [control setTrackingMode:CPSegmentSwitchTrackingSelectOne];
-
-    for (var i = 0; i < count; i++)
-    {
-        [control setLabel:KitchenSinkWindowAppearanceTitles[i] forSegment:i];
-        [control setTag:i forSegment:i];
-    }
-
-    /*
-        No segment has a width of its own, so each takes the width of its label, the font and the
-        theme's content inset. The control is sized to the end of its last segment.
-    */
-    [control setFrameSize:CGSizeMake(CGRectGetMaxX([control frameForSegment:count - 1]), KitchenSinkAppearanceControlHeight)];
-
-    [control setSelectedSegment:_appearanceChoice];
-    [control setTarget:self];
-    [control setAction:@selector(chooseWindowAppearance:)];
-
-    return control;
+- (int)appearanceChoice
+{
+    return _appearanceChoice;
 }
 
 - (void)chooseWindowAppearance:(id)sender
