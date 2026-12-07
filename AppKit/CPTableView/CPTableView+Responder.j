@@ -60,7 +60,12 @@
 */
 - (BOOL)acceptsFirstResponder
 {
-    return YES;
+    /*
+        2026-12-07: A disabled table view became first responder and took arrow keys. Only
+        mouseDown: checked the enabled state (CPControl). As in AppKit, a disabled table view
+        refuses first responder.
+    */
+    return [self isEnabled];
 }
 
 /*!

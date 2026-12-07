@@ -175,6 +175,14 @@
 */
 - (void)keyDown:(CPEvent)anEvent
 {
+    /*
+        2026-12-07: A table view disabled while it was first responder still moved its
+        selection with the arrow keys and sent the delete key to its delegate. Nothing in the
+        key path checked the enabled state. A disabled table view now passes every key on.
+    */
+    if (![self isEnabled])
+        return [super keyDown:anEvent];
+
     var character = [anEvent charactersIgnoringModifiers],
         modifierFlags = [anEvent modifierFlags];
 

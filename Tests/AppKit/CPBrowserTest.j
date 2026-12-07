@@ -82,6 +82,48 @@
     [self testRows];
 }
 
+/*
+    2026-12-07: A disabled browser still selected rows and opened columns, because its columns
+    are table views that take clicks themselves and the browser did not pass its enabled state
+    to them.
+*/
+- (void)testDisablingTheBrowserDisablesItsColumns
+{
+    [browser selectRow:0 inColumn:0];
+    [browser selectRow:0 inColumn:1];
+    [self assert:1 equals:[browser lastColumn] message:@"two columns are open"];
+
+    [browser setEnabled:NO];
+
+    for (var column = 0; column <= [browser lastColumn]; column++)
+        [self assertFalse:[[browser tableViewInColumn:column] isEnabled] message:@"column " + column];
+
+    [browser setEnabled:YES];
+
+    for (var column = 0; column <= [browser lastColumn]; column++)
+        [self assertTrue:[[browser tableViewInColumn:column] isEnabled] message:@"column " + column];
+}
+
+/*
+    Selecting a row in the column after the last one opens that column for the row selected in
+    the last one.
+*/
+- (void)testAColumnAddedToADisabledBrowserIsDisabled
+{
+    [browser setEnabled:NO];
+    [browser selectRow:0 inColumn:0];
+    [browser selectRow:0 inColumn:1];
+
+    [self assert:1 equals:[browser lastColumn] message:@"the column of .1 is open"];
+    [self assertFalse:[[browser tableViewInColumn:1] isEnabled]];
+}
+
+- (void)testADisabledBrowserRefusesFirstResponder
+{
+    [browser setEnabled:NO];
+    [self assertFalse:[browser acceptsFirstResponder]];
+}
+
 @end
 
 @implementation CPBrowserDelegate : CPObject

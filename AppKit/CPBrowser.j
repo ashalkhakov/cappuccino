@@ -329,6 +329,7 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
 
     [table setHeaderView:nil];
     [table setCornerView:nil];
+    [table setEnabled:[self isEnabled]];
     [table setAllowsMultipleSelection:_allowsMultipleSelection];
     [table setAllowsEmptySelection:_allowsEmptySelection];
     [table registerForDraggedTypes:[self registeredDraggedTypes]];
@@ -544,6 +545,9 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
 
 - (void)keyDown:(CPEvent)anEvent
 {
+    if (![self isEnabled])
+        return [super keyDown:anEvent];
+
     var key = [anEvent charactersIgnoringModifiers],
         column = [self selectedColumn];
 
@@ -748,7 +752,22 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
 
 - (BOOL)acceptsFirstResponder
 {
-    return YES;
+    return [self isEnabled];
+}
+
+/*
+    2026-12-07: A disabled browser still selected rows and opened columns. Each column is a
+    table view that takes the clicks itself, and the browser did not pass its enabled state to
+    them, so only the browser's own theme state changed. The browser now passes the state to
+    every column, and addColumn gives it to each new column. A disabled browser also refuses
+    first responder and passes keys on.
+*/
+- (void)setEnabled:(BOOL)isEnabled
+{
+    [super setEnabled:isEnabled];
+
+    for (var i = 0, count = [_tableViews count]; i < count; i++)
+        [_tableViews[i] setEnabled:isEnabled];
 }
 
 // DRAG AND DROP

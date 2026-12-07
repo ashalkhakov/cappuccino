@@ -2336,6 +2336,14 @@ function SHOULD_SELECT_ITEM(anOutlineView, anItem)
 
 - (void)keyDown:(CPEvent)anEvent
 {
+    /*
+        2026-12-07: A disabled outline view still expanded and collapsed items with the left and
+        right arrow keys, which it handles before CPTableView's keyDown:. A disabled outline view
+        now passes every key on, as a disabled table view does.
+    */
+    if (![self isEnabled])
+        return [super keyDown:anEvent];
+
     var character = [anEvent charactersIgnoringModifiers],
         modifierFlags = [anEvent modifierFlags];
 

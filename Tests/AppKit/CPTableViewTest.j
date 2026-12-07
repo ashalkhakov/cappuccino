@@ -790,6 +790,41 @@
     [self assert:[[CPColor yellowColor] cssString] equals:[[decoded alternatingRowBackgroundColors][1] cssString] message:@"The row colours stay through archiving"];
 }
 
+/*
+    2026-12-07: A disabled table view became first responder and took arrow keys; only
+    mouseDown: checked the enabled state.
+*/
+- (void)testADisabledTableViewRefusesFirstResponder
+{
+    var table = [[CPTableView alloc] initWithFrame:CGRectMake(0.0, 0.0, 100.0, 100.0)];
+
+    [[theWindow contentView] addSubview:table];
+    [table setEnabled:NO];
+
+    [self assertFalse:[table acceptsFirstResponder]];
+    [self assertFalse:[theWindow makeFirstResponder:table]];
+}
+
+- (void)testADisabledTableViewIgnoresTheArrowKeys
+{
+    var dataSource = [TestDataSource new],
+        downArrow = [CPEvent keyEventWithType:CPKeyDown location:CGPointMakeZero() modifierFlags:0 timestamp:0 windowNumber:[theWindow windowNumber] context:nil
+                                   characters:CPDownArrowFunctionKey charactersIgnoringModifiers:CPDownArrowFunctionKey isARepeat:NO keyCode:0];
+
+    [dataSource setTableEntries:[@"A", @"B", @"C"]];
+    [tableView setDataSource:dataSource];
+    [tableView reloadData];
+    [tableView selectRowIndexes:[CPIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+
+    [tableView setEnabled:NO];
+    [tableView keyDown:downArrow];
+    [self assert:0 equals:[tableView selectedRow] message:@"a disabled table view must not move its selection"];
+
+    [tableView setEnabled:YES];
+    [tableView keyDown:downArrow];
+    [self assert:1 equals:[tableView selectedRow] message:@"an enabled table view moves its selection"];
+}
+
 @end
 
 @implementation FirstResponderConfigurableTableView : CPTableView
