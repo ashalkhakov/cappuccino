@@ -124,6 +124,57 @@
     [self assertFalse:[browser acceptsFirstResponder]];
 }
 
+/*
+    2026-12-07: The prototype view set white as its own text colour for a selected table data
+    view, which replaced the theme's colour for a row selected in a column without focus. The
+    browser's rows must take the same text colours from the theme as any table data view.
+*/
+- (void)testThePrototypeViewTakesItsSelectedTextColoursFromTheTheme
+{
+    var prototype = [browser prototypeView],
+        plainField = [[CPTextField alloc] initWithFrame:CGRectMakeZero()],
+        unfocused = CPThemeStateTableDataView.and(CPThemeStateSelectedDataView).and(CPThemeStateKeyWindow),
+        focused = unfocused.and(CPThemeStateFirstResponder);
+
+    [self assert:[plainField valueForThemeAttribute:@"text-color" inState:unfocused]
+            same:[prototype valueForThemeAttribute:@"text-color" inState:unfocused]
+         message:@"a row selected in a column without focus"];
+
+    [self assert:[plainField valueForThemeAttribute:@"text-color" inState:focused]
+            same:[prototype valueForThemeAttribute:@"text-color" inState:focused]
+         message:@"a row selected in the focused column"];
+}
+
+/*
+    2026-12-07: After another column became the selected column, the selected row of the
+    earlier column kept the focused state, and drew white text on the unfocused highlight. A
+    change of selected column changes the columns' focus without a change of first responder,
+    and nothing updated the data views.
+*/
+- (void)testTheSelectedRowOfAnEarlierColumnLosesTheFocusedState
+{
+    var window = [[CPWindow alloc] initWithContentRect:CGRectMake(0.0, 0.0, 600.0, 400.0) styleMask:CPTitledWindowMask];
+
+    [[window contentView] addSubview:browser];
+    [window makeKeyWindow];
+    [window makeFirstResponder:browser];
+
+    [browser selectRow:0 inColumn:0];
+
+    var firstColumn = [browser tableViewInColumn:0];
+
+    [firstColumn layoutSubviews];
+
+    var dataView = [firstColumn viewAtColumn:0 row:0 makeIfNecessary:NO];
+
+    [self assertNotNull:dataView message:@"the selected row of the first column has a data view"];
+    [self assertTrue:[dataView hasThemeState:CPThemeStateFirstResponder] message:@"while the first column is the selected column"];
+
+    [browser selectRow:0 inColumn:1];
+
+    [self assertFalse:[dataView hasThemeState:CPThemeStateFirstResponder] message:@"after the second column becomes the selected column"];
+}
+
 @end
 
 @implementation CPBrowserDelegate : CPObject

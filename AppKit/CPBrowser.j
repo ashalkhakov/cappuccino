@@ -151,9 +151,15 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
     _allowsEmptySelection = YES;
     _tableViewClass = [_CPBrowserTableView class];
 
+    /*
+        2026-12-07: The selected row of a column without focus drew white text on the light grey
+        of an unfocused selection. The prototype view set white as its own text colour for
+        every selected table data view, which replaced the theme's colour for a row selected
+        without focus; a focused row has more states and still took the theme's colour. The
+        theme gives both colours, so the prototype view sets none.
+    */
     _prototypeView = [[CPTextField alloc] initWithFrame:CGRectMakeZero()];
     [_prototypeView setVerticalAlignment:CPCenterVerticalTextAlignment];
-    [_prototypeView setValue:[CPColor whiteColor] forThemeAttribute:"text-color" inState:CPThemeStateSelectedDataView.and(CPThemeStateTableDataView)];
     [_prototypeView setLineBreakMode:CPLineBreakByTruncatingTail];
 
     _horizontalScrollView = [[CPScrollView alloc] initWithFrame:[self bounds]];
@@ -739,9 +745,28 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
 
     [[self tableViewInColumn:column] selectRowIndexes:indexSet byExtendingSelection:NO];
 
+    [self _updateColumnsFocusState];
     [self scrollColumnToVisible:column];
 
     [self _sendDelegateBrowserSelectionDidChange];
+}
+
+/*
+    2026-12-07: The selected row of a column drew white text after another column became the
+    selected column. Only the selected column counts as focused, so a change of selected column
+    changes the focus of the columns without a change of first responder. A table view updates
+    the focus state of its data views only when the window's first responder or key state
+    changes, so the earlier column kept the focused state on its selected row: white text on the
+    unfocused grey highlight. The browser now updates every column after each change of
+    selection.
+*/
+- (void)_updateColumnsFocusState
+{
+    for (var i = 0, count = [_tableViews count]; i < count; i++)
+    {
+        [_tableViews[i] _updateDataViewsFocusState];
+        [_tableViews[i] setNeedsDisplay:YES];
+    }
 }
 
 - (void)setBackgroundColor:(CPColor)aColor
