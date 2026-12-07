@@ -8954,6 +8954,9 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
      ["image-control-leaf",          imageLeaf],
      ["image-control-leaf-pressed",  imageLeaf],
 
+     // The divider after each column, the colour of the dividers between table rows.
+     ["column-divider-color",        A3CPColorTableDivider],
+
      // ==========================================================
      // HUD THEME
      // ==========================================================
@@ -8962,6 +8965,7 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
      ["image-control-resize",        imageResizeHUD,             CPThemeStateHUD],
      ["image-control-leaf",          imageLeafHUD,               CPThemeStateHUD],
      ["image-control-leaf-pressed",  imageLeafHUD,               CPThemeStateHUD],
+     ["column-divider-color",        [CPColor colorWithWhite:1.0 alpha:0.15], CPThemeStateHUD],
     ];
 
     [self registerThemeValues:themedBrowser forView:browser];

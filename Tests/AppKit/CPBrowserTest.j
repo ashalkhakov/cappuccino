@@ -175,6 +175,93 @@
     [self assertFalse:[dataView hasThemeState:CPThemeStateFirstResponder] message:@"after the second column becomes the selected column"];
 }
 
+/*
+    2026-12-07: Nothing marked where one column ended and the next began. A browser that
+    separates its columns, the default, draws a divider after each column.
+*/
+- (void)testASeparatingBrowserDrawsADividerAfterEachColumn
+{
+    [browser selectRow:0 inColumn:0];
+    [browser selectRow:0 inColumn:1];
+
+    var dividers = browser._columnDividers,
+        first = [[browser tableViewInColumn:0] enclosingScrollView],
+        second = [[browser tableViewInColumn:1] enclosingScrollView];
+
+    [self assertTrue:[browser separatesColumns] message:@"a browser separates its columns by default"];
+    [self assert:2 equals:dividers.length message:@"one divider for each column"];
+    [self assert:CGRectGetMaxX([first frame]) equals:CGRectGetMinX([dividers[0] frame]) message:@"the divider follows the first column"];
+    [self assert:CGRectGetMaxX([dividers[0] frame]) equals:CGRectGetMinX([second frame]) message:@"the second column follows the divider"];
+}
+
+- (void)testABrowserThatDoesNotSeparateColumnsHasNoDividers
+{
+    [browser selectRow:0 inColumn:0];
+    [browser selectRow:0 inColumn:1];
+    [browser setSeparatesColumns:NO];
+
+    var first = [[browser tableViewInColumn:0] enclosingScrollView],
+        second = [[browser tableViewInColumn:1] enclosingScrollView];
+
+    [self assert:0 equals:browser._columnDividers.length];
+    [self assert:CGRectGetMaxX([first frame]) equals:CGRectGetMinX([second frame]) message:@"the columns meet"];
+}
+
+- (void)testSeparatesColumnsSurvivesArchiving
+{
+    [browser setSeparatesColumns:NO];
+
+    var decoded = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:browser]];
+
+    [self assertFalse:[decoded separatesColumns]];
+}
+
+/*
+    2026-12-07: The grabber took its place from the frame of the vertical scroller, so it had no
+    proper place when the scroller was hidden. It sits in the bottom right corner of its column.
+*/
+- (void)testTheResizeControlSitsInTheBottomRightCornerOfItsColumn
+{
+    var scrollView = [[browser tableViewInColumn:0] enclosingScrollView],
+        bounds = [scrollView bounds];
+
+    [scrollView reflectScrolledClipView:[scrollView contentView]];
+
+    var frame = [[scrollView _resizeControl] frame];
+
+    [self assert:CGRectGetMaxX(bounds) equals:CGRectGetMaxX(frame) message:@"at the right edge"];
+    [self assert:CGRectGetMaxY(bounds) equals:CGRectGetMaxY(frame) message:@"at the bottom edge"];
+    [self assert:[CPScroller scrollerWidth] equals:CGRectGetWidth(frame) message:@"as wide as a scroller"];
+}
+
+/*
+    The grabber took its image once, as a pattern colour, from a browser it created for that
+    purpose, so it did not follow a change of HUD mode or theme. The browser gives it the image
+    on each layout.
+*/
+- (void)testTheResizeControlTakesTheBrowsersImageOnLayout
+{
+    var scrollView = [[browser tableViewInColumn:0] enclosingScrollView];
+
+    [browser layoutSubviews];
+
+    [self assert:[browser currentValueForThemeAttribute:@"image-control-resize"]
+            same:[[scrollView _resizeControl] image]];
+}
+
+/*
+    2026-12-07: The strip beside a column's table view, where the scroller and the grabber sit,
+    showed whatever was behind the browser. A column's background covers its whole width.
+*/
+- (void)testAColumnsScrollViewTakesTheBackgroundOfItsTableView
+{
+    var tableView = [browser tableViewInColumn:0];
+
+    [browser layoutSubviews];
+
+    [self assert:[tableView backgroundColor] same:[[tableView enclosingScrollView] backgroundColor]];
+}
+
 @end
 
 @implementation CPBrowserDelegate : CPObject

@@ -78,6 +78,12 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
     @ingroup appkit
     @class CPBrowser
 */
+/*
+    The width of the divider that a browser that separates its columns draws after each column.
+*/
+var CPBrowserColumnDividerWidth = 1.0,
+    CPBrowserResizeControlHeight = 14.0;
+
 @implementation CPBrowser : CPControl
 {
     id <CPBrowserDelegate>  _delegate;
@@ -109,6 +115,9 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
     float                   _defaultColumnWidth @accessors(property=defaultColumnWidth);
 
     CPArray                 _columnWidths;
+
+    BOOL                    _separatesColumns;
+    CPArray                 _columnDividers;
 }
 
 + (CPString)defaultThemeClass
@@ -120,6 +129,7 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
 {
     return @{
         @"image-control-resize": [CPNull null],
+        @"column-divider-color": [CPNull null],
         @"image-control-leaf": [CPNull null],
         @"image-control-leaf-pressed": [CPNull null]
     };
@@ -149,6 +159,8 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
     _tableDelegates = [];
     _allowsMultipleSelection = YES;
     _allowsEmptySelection = YES;
+    _separatesColumns = YES;
+    _columnDividers = [];
     _tableViewClass = [_CPBrowserTableView class];
 
     /*
@@ -439,9 +451,97 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
         [scrollView setFrameSize:CGSizeMake(width, height)];
 
         xOrigin += width;
+
+        if (_separatesColumns)
+        {
+            [[self _columnDividerAtIndex:i] setFrame:CGRectMake(xOrigin, 0, CPBrowserColumnDividerWidth, height)];
+            xOrigin += CPBrowserColumnDividerWidth;
+        }
     }
 
+    [self _removeColumnDividersFromIndex:_separatesColumns ? count : 0];
     [_contentView setFrameSize:CGSizeMake(xOrigin, height)];
+    [self setNeedsLayout];
+}
+
+/*
+    2026-12-07: Nothing marked where one column ended and the next began: the columns were
+    borderless scroll views placed edge to edge. As in AppKit, a browser that separates its
+    columns (the default) now draws a divider after each column, in the theme's
+    column-divider-color. The dividers are views in the content view, placed by tile.
+*/
+- (CPView)_columnDividerAtIndex:(int)anIndex
+{
+    var divider = _columnDividers[anIndex];
+
+    if (!divider)
+    {
+        divider = [[CPView alloc] initWithFrame:CGRectMakeZero()];
+        [divider setBackgroundColor:[self currentValueForThemeAttribute:@"column-divider-color"]];
+        [_contentView addSubview:divider];
+        _columnDividers[anIndex] = divider;
+    }
+
+    return divider;
+}
+
+- (void)_removeColumnDividersFromIndex:(int)anIndex
+{
+    for (var i = anIndex, count = _columnDividers.length; i < count; i++)
+        [_columnDividers[i] removeFromSuperview];
+
+    _columnDividers = _columnDividers.slice(0, anIndex);
+}
+
+/*!
+    Returns YES if the browser draws a divider after each column. The default is YES.
+*/
+- (BOOL)separatesColumns
+{
+    return _separatesColumns;
+}
+
+/*!
+    Sets whether the browser draws a divider after each column.
+*/
+- (void)setSeparatesColumns:(BOOL)shouldSeparate
+{
+    shouldSeparate = !!shouldSeparate;
+
+    if (_separatesColumns === shouldSeparate)
+        return;
+
+    _separatesColumns = shouldSeparate;
+    [self tile];
+}
+
+/*
+    The column dividers and the resize grabbers take their theme values here, so they follow a
+    change of HUD mode, of appearance or of theme.
+
+    2026-12-07: The strip beside each table view, where the vertical scroller and the grabber
+    sit, showed whatever was behind the browser: the column's scroll view had no background.
+    As in AppKit, a column's background covers its whole width, so each column's scroll view
+    takes its table view's background colour.
+*/
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+
+    var dividerColor = [self currentValueForThemeAttribute:@"column-divider-color"],
+        resizeImage = [self currentValueForThemeAttribute:@"image-control-resize"];
+
+    for (var i = 0, count = _columnDividers.length; i < count; i++)
+        [_columnDividers[i] setBackgroundColor:dividerColor];
+
+    for (var i = 0, count = _tableViews.length; i < count; i++)
+    {
+        var tableView = _tableViews[i],
+            scrollView = [tableView enclosingScrollView];
+
+        [scrollView setBackgroundColor:[tableView backgroundColor]];
+        [scrollView _setResizeControlImage:resizeImage];
+    }
 }
 
 - (unsigned)rowAtPoint:(CGPoint)aPoint
@@ -823,6 +923,9 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
         _minColumnWidth = [aCoder decodeFloatForKey:@"CPBrowserMinColumnWidthKey"];
         _columnWidths = [aCoder decodeObjectForKey:@"CPBrowserColumnWidthsKey"];
 
+        if ([aCoder containsValueForKey:@"CPBrowserSeparatesColumnsKey"])
+            _separatesColumns = [aCoder decodeBoolForKey:@"CPBrowserSeparatesColumnsKey"];
+
         [self setDelegate:[aCoder decodeObjectForKey:@"CPBrowserDelegateKey"]];
         [self setAutohidesScroller:[aCoder decodeBoolForKey:@"CPBrowserAutohidesScrollerKey"]];
     }
@@ -847,29 +950,54 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
     [aCoder encodeFloat:_imageWidth forKey:@"CPBrowserImageWidthKey"];
     [aCoder encodeFloat:_minColumnWidth forKey:@"CPBrowserMinColumnWidthKey"];
     [aCoder encodeObject:_columnWidths forKey:@"CPBrowserColumnWidthsKey"];
+    [aCoder encodeBool:_separatesColumns forKey:@"CPBrowserSeparatesColumnsKey"];
 }
 
 @end
 
 
+/*
+    The grabber at the foot of a column, which resizes the column when dragged. It shows the
+    browser's image-control-resize, which the browser gives it on each layout.
+*/
 @implementation _CPBrowserResizeControl : CPView
 {
     CGPoint     _mouseDownX;
     CPBrowser   _browser;
     unsigned    _index;
     unsigned    _width;
+    CPImageView _imageView;
 }
 
 - (id)initWithFrame:(CGRect)aFrame
 {
     if (self = [super initWithFrame:aFrame])
     {
-        var browser = [[CPBrowser alloc] init];
-        [self setBackgroundColor:[CPColor colorWithPatternImage:[browser valueForThemeAttribute:@"image-control-resize"]]];
+        _imageView = [[CPImageView alloc] initWithFrame:[self bounds]];
+        [_imageView setImageScaling:CPImageScaleNone];
+        [_imageView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+        [self addSubview:_imageView];
     }
 
-
     return self;
+}
+
+- (void)setImage:(CPImage)anImage
+{
+    [_imageView setImage:anImage];
+}
+
+- (CPImage)image
+{
+    return [_imageView image];
+}
+
+/*
+    The grabber takes the mouse itself, not its image view, so that a drag resizes the column.
+*/
+- (CPView)hitTest:(CGPoint)aPoint
+{
+    return CGRectContainsPoint([self frame], aPoint) ? self : nil;
 }
 
 - (void)mouseDown:(CPEvent)anEvent
@@ -892,6 +1020,11 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
 
 @end
 
+/*
+    The scroll view of one column. Its grabber sits in the bottom right corner, in the strip of
+    scroller width that tile keeps free beside the table view, whether or not the vertical
+    scroller shows.
+*/
 @implementation _CPBrowserScrollView : CPScrollView
 {
     _CPBrowserResizeControl  _resizeControl;
@@ -909,15 +1042,39 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
     return self;
 }
 
+- (void)_setResizeControlImage:(CPImage)anImage
+{
+    [_resizeControl setImage:anImage];
+}
+
+- (_CPBrowserResizeControl)_resizeControl
+{
+    return _resizeControl;
+}
+
+/*
+    2026-12-07: The grabber took its place from the frame of the vertical scroller, so when the
+    scroller was hidden (a short column, autohiding or overlay scrollers) the grabber had no
+    proper place. It now sits in the bottom right corner of the column, and a visible vertical
+    scroller ends above it.
+*/
 - (void)reflectScrolledClipView:(CPClipView)aClipView
 {
     [super reflectScrolledClipView:aClipView];
 
-    var frame = [_verticalScroller frame];
-    frame.size.height = CGRectGetHeight([self bounds]) - 14.0 - frame.origin.y;
-    [_verticalScroller setFrameSize:frame.size];
+    var bounds = [self bounds],
+        width = [CPScroller scrollerWidth],
+        height = CPBrowserResizeControlHeight,
+        resizeFrame = CGRectMake(CGRectGetWidth(bounds) - width, CGRectGetHeight(bounds) - height, width, height);
 
-    var resizeFrame = CGRectMake(CGRectGetMinX(frame), CGRectGetMaxY(frame), [CPScroller scrollerWidth], 14.0);
+    if (![_verticalScroller isHidden])
+    {
+        var frame = [_verticalScroller frame];
+
+        frame.size.height = CGRectGetMinY(resizeFrame) - frame.origin.y;
+        [_verticalScroller setFrameSize:frame.size];
+    }
+
     [_resizeControl setFrame:resizeFrame];
 }
 
