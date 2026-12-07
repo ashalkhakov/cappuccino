@@ -87,13 +87,25 @@ var BrowserTabMargin        = 20.0,
         width = CGRectGetWidth([containerView bounds]) - 2.0 * BrowserTabMargin,
         y = BrowserTabMargin;
 
-    _browser = [[CPBrowser alloc] initWithFrame:CGRectMake(BrowserTabMargin, y, width, BrowserTabBrowserHeight)];
-    [_browser setAutoresizingMask:CPViewWidthSizable];
+    /*
+        A browser draws no border of its own, as in AppKit; its container gives it one. The box
+        has a bezel border, no title and no margins, so the browser fills it.
+    */
+    var browserBox = [[CPBox alloc] initWithFrame:CGRectMake(BrowserTabMargin, y, width, BrowserTabBrowserHeight)];
+
+    [browserBox setBorderType:CPBezelBorder];
+    [browserBox setTitlePosition:CPNoTitle];
+    [browserBox setContentViewMargins:CGSizeMake(0.0, 0.0)];
+    [browserBox setAutoresizingMask:CPViewWidthSizable];
+    [containerView addSubview:browserBox];
+
+    _browser = [[CPBrowser alloc] initWithFrame:[[browserBox contentView] bounds]];
+    [_browser setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
     [_browser setDelegate:self];
     [_browser setTarget:self];
     [_browser setAction:@selector(browserClicked:)];
     [_browser setDoubleAction:@selector(browserDoubleClicked:)];
-    [containerView addSubview:_browser];
+    [[browserBox contentView] addSubview:_browser];
     y += BrowserTabBrowserHeight + BrowserTabRowGap;
 
     [self _addLabel:@"Sample data:" toView:containerView atY:y];
