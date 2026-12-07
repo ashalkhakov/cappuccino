@@ -348,6 +348,35 @@ var ToolbarTestIdentifiersOf = function(aToolbar)
 }
 
 /*
+    2026-12-07: A view in a window's toolbar had no CPThemeStateKeyWindow when its window became
+    key, because CPWindow sent the key state only to the content view's tree, and the toolbar
+    view is a subview of the window view. A selected segment of a segmented control in the
+    toolbar drew grey in the key window.
+*/
+- (void)testAViewInTheToolbarFollowsTheKeyStateOfItsWindow
+{
+    [[CPApplication alloc] init];
+
+    var delegate = [_ToolbarTestDelegate new],
+        toolbar = [[CPToolbar alloc] initWithIdentifier:@"CPToolbarTestKeyState"],
+        window = [[CPWindow alloc] initWithContentRect:CGRectMake(0.0, 0.0, 300.0, 200.0) styleMask:CPTitledWindowMask];
+
+    [toolbar setDelegate:delegate];
+    [window setToolbar:toolbar];
+
+    var itemView = [[toolbar items][0] view];
+
+    [self assert:window same:[itemView window] message:@"the item's view must be in the window"];
+    [self assertFalse:[itemView hasThemeState:CPThemeStateKeyWindow] message:@"before the window is key"];
+
+    [window makeKeyWindow];
+    [self assertTrue:[itemView hasThemeState:CPThemeStateKeyWindow] message:@"after the window becomes key"];
+
+    [window resignKeyWindow];
+    [self assertFalse:[itemView hasThemeState:CPThemeStateKeyWindow] message:@"after the window resigns key"];
+}
+
+/*
     Returns the toolbar view and the view of the first item of a new toolbar.
 */
 - (CPArray)toolbarViewAndItemView

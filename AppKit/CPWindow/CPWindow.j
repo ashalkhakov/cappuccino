@@ -2363,7 +2363,14 @@ CPTexturedBackgroundWindowMask
     _platformWindow._currentKeyWindow = self;
 
     [_windowView noteKeyWindowStateChanged];
-    [_contentView _notifyWindowDidBecomeKey];
+
+    /*
+        2026-12-07: The key state went only to the content view's tree. The toolbar view and the
+        other subviews of the window view are outside that tree, so a control in the toolbar
+        never had CPThemeStateKeyWindow and drew as in a window that is not key. The window
+        view's tree holds the content view, so it reaches every view in the window.
+    */
+    [_windowView _notifyWindowDidBecomeKey];
 
     [[CPNotificationCenter defaultCenter]
         postNotificationName:CPWindowDidBecomeKeyNotification
@@ -2455,7 +2462,11 @@ CPTexturedBackgroundWindowMask
 
     _platformWindow._currentKeyWindow = nil;
     [_windowView noteKeyWindowStateChanged];
-    [_contentView _notifyWindowDidResignKey];
+
+    /*
+        2026-12-07: The window view's tree, for the reason given in becomeKeyWindow.
+    */
+    [_windowView _notifyWindowDidResignKey];
 
     [[CPNotificationCenter defaultCenter]
         postNotificationName:CPWindowDidResignKeyNotification
