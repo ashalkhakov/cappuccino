@@ -345,6 +345,19 @@ var CPTabViewDidSelectTabViewItemSelector           = 1 << 1,
     return YES;
 }
 
+/*!
+    Selects the tab view item with the specified identifier, as AppKit's method of the same
+    name does: the item at indexOfTabViewItemWithIdentifier:.
+
+    2026-12-07: The method was missing, so an application that kept a tab's identifier had to
+    look up its index itself.
+    @param anIdentifier the identifier of the item to select
+*/
+- (void)selectTabViewItemWithIdentifier:(id)anIdentifier
+{
+    [self selectTabViewItemAtIndex:[self indexOfTabViewItemWithIdentifier:anIdentifier]];
+}
+
 // Like selectTabViewItemAtIndex: but without bindings interaction
 - (BOOL)_selectTabViewItemAtIndex:(CPUInteger)anIndex
 {

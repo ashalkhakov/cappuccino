@@ -150,4 +150,16 @@
     [self assert:[_tabView selectedTabViewItem] equals:_tabItem2];
 }
 
+/*
+    2026-12-07: selectTabViewItemWithIdentifier: was missing.
+*/
+- (void)testSelectingAnItemByIdentifier
+{
+    [_tabView selectTabViewItemWithIdentifier:@"id2"];
+    [self assert:_tabItem2 same:[_tabView selectedTabViewItem]];
+
+    [_tabView selectTabViewItemWithIdentifier:@"id1"];
+    [self assert:_tabItem1 same:[_tabView selectedTabViewItem]];
+}
+
 @end
