@@ -262,6 +262,25 @@
     [self assert:[tableView backgroundColor] same:[[tableView enclosingScrollView] backgroundColor]];
 }
 
+/*
+    2026-12-07: The clip view of a column covered the strip beside the table view whenever the
+    vertical scroller was hidden or an overlay, so after a resize the table view widened itself
+    over the strip and the grabber. The clip view of a column always leaves the strip free.
+*/
+- (void)testAResizedColumnLeavesTheStripBesideItsTableViewFree
+{
+    [browser setWidth:200.0 ofColumn:0];
+
+    var tableView = [browser tableViewInColumn:0],
+        scrollView = [tableView enclosingScrollView],
+        clipView = [scrollView contentView],
+        strip = 200.0 - [CPScroller scrollerWidth];
+
+    [self assert:strip equals:CGRectGetWidth([clipView frame]) message:@"the clip view ends at the strip"];
+    [self assert:strip equals:CGRectGetWidth([tableView frame]) message:@"the table view keeps the browser's width"];
+    [self assertTrue:CGRectGetMaxX([clipView frame]) <= CGRectGetMinX([[scrollView _resizeControl] frame]) message:@"nothing covers the grabber"];
+}
+
 @end
 
 @implementation CPBrowserDelegate : CPObject

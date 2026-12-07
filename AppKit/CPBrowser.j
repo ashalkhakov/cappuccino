@@ -1035,7 +1035,14 @@ var CPBrowserColumnDividerWidth = 1.0,
 {
     if (self = [super initWithFrame:aFrame])
     {
+        /*
+            2026-12-07: The grabber flickered while its column was resized. It had no
+            autoresizing mask, so a resize of the scroll view left it at its old position until
+            reflectScrolledClipView: moved it to the new corner. It is now pinned to the bottom
+            right corner, so the resize itself carries it.
+        */
         _resizeControl = [[_CPBrowserResizeControl alloc] initWithFrame:CGRectMakeZero()];
+        [_resizeControl setAutoresizingMask:CPViewMinXMargin | CPViewMinYMargin];
         [self addSubview:_resizeControl];
     }
 
@@ -1045,6 +1052,33 @@ var CPBrowserColumnDividerWidth = 1.0,
 - (void)_setResizeControlImage:(CPImage)anImage
 {
     [_resizeControl setImage:anImage];
+}
+
+/*
+    2026-12-07: While a column was resized, the selected row of its parent column flickered
+    between ending short of the divider and reaching it, and the grabber stopped taking the
+    mouse until the selection changed. The clip view excluded the strip beside the table view
+    only for a shown legacy scroller; with a hidden or overlay scroller it covered the strip.
+    The browser's tile narrowed the table view, then the clip view's frame change made the
+    table view widen itself to the clip view, over the strip and the grabber. The clip view
+    of a column now always leaves the strip free, so the table view and the browser agree on
+    its width.
+*/
+- (CGRect)_layoutScrollersInFrame:(CGRect)aFrame
+                  showingVertical:(BOOL)showVertical
+                showingHorizontal:(BOOL)showHorizontal
+                      verticalGap:(BOOL)verticalGap
+                    horizontalGap:(BOOL)horizontalGap
+{
+    var contentFrame = [super _layoutScrollersInFrame:aFrame
+                                      showingVertical:showVertical
+                                    showingHorizontal:showHorizontal
+                                          verticalGap:verticalGap
+                                        horizontalGap:horizontalGap];
+
+    contentFrame.size.width = MIN(CGRectGetWidth(contentFrame), CGRectGetWidth(aFrame) - [CPScroller scrollerWidth]);
+
+    return contentFrame;
 }
 
 - (_CPBrowserResizeControl)_resizeControl
