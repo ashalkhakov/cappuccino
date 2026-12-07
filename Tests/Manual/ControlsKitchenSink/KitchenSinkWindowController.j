@@ -48,7 +48,9 @@
 @import "BrowserTabViewController.j"
 @import "DatesTabViewController.j"
 
-var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNameDarkAqua, nil],
+var KitchenSinkSelectedTabKey           = @"KitchenSinkSelectedTab",
+    KitchenSinkWindowStateKey           = @"KitchenSinkWindowState",
+    KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNameDarkAqua, nil],
     KitchenSinkWindowAppearanceAuto     = 2;
 
 @implementation KitchenSinkWindowController : CPWindowController
@@ -153,7 +155,22 @@ var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNam
         [_tabView addTabViewItem:item];
     }
 
+    /*
+        The tab last selected in any window is kept in the user defaults, and a new window opens
+        at it, so a reload returns to the tab under test.
+    */
+    var savedIdentifier = [[CPUserDefaults standardUserDefaults] objectForKey:KitchenSinkSelectedTabKey];
+
+    if (savedIdentifier && [_tabView indexOfTabViewItemWithIdentifier:savedIdentifier] !== CPNotFound)
+        [_tabView selectTabViewItemWithIdentifier:savedIdentifier];
+
+    [_tabView setDelegate:self];
     [contentView addSubview:_tabView];
+}
+
+- (void)tabView:(CPTabView)aTabView didSelectTabViewItem:(CPTabViewItem)anItem
+{
+    [[CPUserDefaults standardUserDefaults] setObject:[anItem identifier] forKey:KitchenSinkSelectedTabKey];
 }
 
 - (void)_applyStateToTabs
@@ -228,6 +245,7 @@ var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNam
 
     _isHUD = nextHUD;
     [self _recreateWindowForHUD:_isHUD];
+    [self _saveState];
 }
 
 - (BOOL)areControlsEnabled
@@ -245,6 +263,7 @@ var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNam
     _areControlsEnabled = nextEnabled;
     [self _updateWindowTitleForWindow:[self window]];
     [_toolbarController controlsEnabledDidChange];
+    [self _saveState];
 
     var count = [_tabControllers count];
     for (var i = 0; i < count; i++)
@@ -311,8 +330,44 @@ var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNam
 
 - (void)chooseWindowAppearance:(id)sender
 {
-    _appearanceChoice = [sender selectedTag];
+    [self setAppearanceChoice:[sender selectedTag]];
+}
+
+- (void)setAppearanceChoice:(int)aChoice
+{
+    _appearanceChoice = aChoice;
     [self _applyAppearanceChoiceToWindow:[self window]];
+    [_toolbarController appearanceChoiceDidChange];
+    [self _saveState];
+}
+
+// --------------------------------------------------------------------------------
+// Saved State
+// --------------------------------------------------------------------------------
+
+/*
+    The window that holds the frame autosave name keeps its state in the user defaults as well
+    as its frame: HUD mode, whether its controls are enabled, and its appearance choice. The
+    application opens its first window with that state, so a reload returns to the window as
+    it was. Other windows keep no state.
+*/
++ (CPDictionary)savedState
+{
+    return [[CPUserDefaults standardUserDefaults] objectForKey:KitchenSinkWindowStateKey];
+}
+
+- (void)_saveState
+{
+    if (![self windowFrameAutosaveName])
+        return;
+
+    var state = @{
+        @"isHUD": _isHUD,
+        @"areControlsEnabled": _areControlsEnabled,
+        @"appearanceChoice": _appearanceChoice
+    };
+
+    [[CPUserDefaults standardUserDefaults] setObject:state forKey:KitchenSinkWindowStateKey];
 }
 
 /*

@@ -43,7 +43,8 @@
 
 @import "KitchenSinkWindowController.j"
 
-var KitchenSinkAppearanceKey    = @"KitchenSinkAppearance",
+var KitchenSinkWindowAutosaveName = @"KitchenSinkWindow",
+    KitchenSinkAppearanceKey    = @"KitchenSinkAppearance",
     KitchenSinkAppearanceNames  = [CPAppearanceNameAqua, CPAppearanceNameDarkAqua, nil],
     KitchenSinkAppearanceTitles = [@"Light", @"Dark", @"Auto"],
     KitchenSinkAutoAppearance   = 2;
@@ -77,11 +78,30 @@ var KitchenSinkAppearanceKey    = @"KitchenSinkAppearance",
 
 - (IBAction)newWindow:(id)sender
 {
-    var offset = (_windowCounter % 6) * 28.0,
+    /*
+        One window keeps its frame and state across launches: the first window opened while no
+        other window holds the autosave name. It opens with the saved state (HUD mode, enabled
+        controls, appearance), and setting the name gives it its saved frame. Further windows
+        open at an offset in the default state, so they can be compared with it.
+    */
+    var isPrimary = [_windowControllers indexOfObjectPassingTest:function(aController) { return [aController windowFrameAutosaveName] === KitchenSinkWindowAutosaveName; }] === CPNotFound,
+        state = isPrimary ? [KitchenSinkWindowController savedState] : nil,
+        offset = (_windowCounter % 6) * 28.0,
         rect = CGRectMake(50.0 + offset, 50.0 + offset, 680.0, 540.0),
-        wc = [[KitchenSinkWindowController alloc] initWithContentRect:rect isHUD:NO enabled:YES];
+        wc = [[KitchenSinkWindowController alloc] initWithContentRect:rect
+                                                               isHUD:state ? !![state objectForKey:@"isHUD"] : NO
+                                                             enabled:state ? !![state objectForKey:@"areControlsEnabled"] : YES];
 
     _windowCounter++;
+
+    if (isPrimary)
+    {
+        [wc setWindowFrameAutosaveName:KitchenSinkWindowAutosaveName];
+
+        if (state && [state objectForKey:@"appearanceChoice"] != nil)
+            [wc setAppearanceChoice:[state objectForKey:@"appearanceChoice"]];
+    }
+
     [_windowControllers addObject:wc];
 
     [wc showWindow:self];

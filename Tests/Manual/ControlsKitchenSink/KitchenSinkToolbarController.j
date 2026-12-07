@@ -37,7 +37,8 @@
       the new window's toolbar builds new controls that show the new state.
     - Controls enables or disables the controls of every tab. View > Controls Enabled changes
       the same state without a new window, so the window controller tells this controller to
-      update the control (controlsEnabledDidChange).
+      update the control (controlsEnabledDidChange). It does the same for a restored
+      appearance choice (appearanceChoiceDidChange).
 
     Controls, Style and Appearance are select-one segmented controls with a text label on each segment.
     In AppKit each is an NSToolbarItemGroup with a select-one selection mode, which AppKit draws
@@ -69,6 +70,7 @@ var KitchenSinkEnabledItemIdentifier    = @"EnabledItem",
 {
     id                  _windowController;
     CPSegmentedControl  _enabledControl;
+    CPSegmentedControl  _appearanceControl;
 }
 
 - (id)initWithWindowController:(id)aWindowController
@@ -146,11 +148,11 @@ var KitchenSinkEnabledItemIdentifier    = @"EnabledItem",
     }
     else if (anItemIdentifier === KitchenSinkAppearanceItemIdentifier)
     {
-        var control = [self _segmentedControlWithTitles:KitchenSinkAppearanceTitles
-                                        selectedSegment:[_windowController appearanceChoice]
-                                                 action:@selector(chooseWindowAppearance:)];
+        _appearanceControl = [self _segmentedControlWithTitles:KitchenSinkAppearanceTitles
+                                               selectedSegment:[_windowController appearanceChoice]
+                                                        action:@selector(chooseWindowAppearance:)];
 
-        [self _setControl:control ofItem:item label:@"Appearance"];
+        [self _setControl:_appearanceControl ofItem:item label:@"Appearance"];
         [item setToolTip:@"The appearance of this window: Light, Dark, or Auto, which follows View > Appearance."];
     }
     else if (anItemIdentifier === KitchenSinkColorsItemIdentifier)
@@ -174,6 +176,15 @@ var KitchenSinkEnabledItemIdentifier    = @"EnabledItem",
 - (void)controlsEnabledDidChange
 {
     [_enabledControl setSelectedSegment:[_windowController areControlsEnabled] ? 0 : 1];
+}
+
+/*
+    Called by the window controller when the appearance choice changes other than through the
+    Appearance control, as when the application restores a saved choice.
+*/
+- (void)appearanceChoiceDidChange
+{
+    [_appearanceControl setSelectedSegment:[_windowController appearanceChoice]];
 }
 
 // --------------------------------------------------------------------------------
