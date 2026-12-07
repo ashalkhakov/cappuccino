@@ -8,6 +8,9 @@
 {
     CPBrowser   browser;
     CPBrowserDelegate delegate;
+
+    // Connected by Resources/BrowserFromCib.cib.
+    CPBrowser   cibBrowser;
 }
 
 - (void)setUp
@@ -462,6 +465,35 @@
     var decoded = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:browser]];
 
     [self assert:175.0 equals:[decoded defaultColumnWidth]];
+}
+
+/*
+    2026-12-07: nib2cib refused every xib that contained a browser, then lost settings in the
+    conversion: dividers, column resizing and the maximum visible columns were left undefined,
+    the selection settings were read from the column title bits, the image width was never set,
+    and autohiding was archived as null. Resources/BrowserFromCib.xib holds one browser with
+    settings that differ from CPBrowser's defaults; its cib is converted with the tree's
+    nib2cib. The browser loaded from the cib must keep every setting.
+
+    The cib changes only when it is converted again, so a later nib2cib change shows here only
+    after a fresh conversion of the xib.
+*/
+- (void)testABrowserFromACibKeepsItsSettings
+{
+    var cib = [CPBundle loadCibFile:[[CPBundle bundleForClass:CPBrowserTest] pathForResource:"BrowserFromCib.cib"] externalNameTable:@{ CPCibOwner: self }];
+
+    [self assertNotNull:cib message:@"the cib loads"];
+    [self assertNotNull:cibBrowser message:@"the cib connects its browser"];
+
+    [self assertFalse:[cibBrowser separatesColumns] message:@"separatesColumns"];
+    [self assert:CPBrowserUserColumnResizing equals:[cibBrowser columnResizingType] message:@"columnResizingType"];
+    [self assert:4 equals:[cibBrowser maxVisibleColumns] message:@"maxVisibleColumns"];
+    [self assertTrue:[cibBrowser allowsMultipleSelection] message:@"allowsMultipleSelection"];
+    [self assertFalse:[cibBrowser allowsEmptySelection] message:@"allowsEmptySelection"];
+    [self assert:175.0 equals:[cibBrowser defaultColumnWidth] message:@"defaultColumnWidth"];
+    [self assert:90.0 equals:[cibBrowser minColumnWidth] message:@"minColumnWidth"];
+    [self assert:23.0 equals:[cibBrowser imageWidth] message:@"imageWidth, CPBrowser's default"];
+    [self assertTrue:[cibBrowser autohidesScroller] message:@"autohidesScroller, CPBrowser's default"];
 }
 
 @end

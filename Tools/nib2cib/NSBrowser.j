@@ -62,6 +62,13 @@
         _defaultColumnWidth = [aCoder containsValueForKey:@"NSPreferedColumnWidth"] ? [aCoder decodeFloatForKey:@"NSPreferedColumnWidth"] : 140.0;
 
         /*
+            2026-12-07: A browser from a cib had an image column 0 points wide. The image width
+            was never set, so the cib held null. A nib holds no image width; the browser takes
+            CPBrowser's default.
+        */
+        _imageWidth = 23.0;
+
+        /*
             2026-12-07: Every converted browser allowed multiple selection, and allowed an empty
             selection only when it was titled. The selection settings were read from the title
             bits: 0x08000000, which ibtool sets by default, and 0x10000000.

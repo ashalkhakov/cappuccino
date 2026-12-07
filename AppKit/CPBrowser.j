@@ -1189,7 +1189,14 @@ CPBrowserUserColumnResizing = 2;
             _defaultColumnWidth = [aCoder decodeFloatForKey:@"CPBrowserDefaultColumnWidthKey"];
 
         [self setDelegate:[aCoder decodeObjectForKey:@"CPBrowserDelegateKey"]];
-        [self setAutohidesScroller:[aCoder decodeBoolForKey:@"CPBrowserAutohidesScrollerKey"]];
+        /*
+            2026-12-07: A browser from a cib stopped autohiding its horizontal scroller. The
+            archive held null for the setting, because nib2cib makes no scroll view to ask, and
+            the null decoded as NO. The setting is now archived only where a scroll view holds
+            it; without it, the browser keeps its default.
+        */
+        if ([aCoder containsValueForKey:@"CPBrowserAutohidesScrollerKey"])
+            [self setAutohidesScroller:[aCoder decodeBoolForKey:@"CPBrowserAutohidesScrollerKey"]];
     }
 
     return self;
@@ -1203,7 +1210,8 @@ CPBrowserUserColumnResizing = 2;
     [super encodeWithCoder:aCoder];
     _subviews = actualSubviews;
 
-    [aCoder encodeBool:[self autohidesScroller] forKey:@"CPBrowserAutohidesScrollerKey"];
+    if (_horizontalScrollView)
+        [aCoder encodeBool:[self autohidesScroller] forKey:@"CPBrowserAutohidesScrollerKey"];
     [aCoder encodeBool:_allowsEmptySelection forKey:@"CPBrowserAllowsEmptySelectionKey"];
     [aCoder encodeBool:_allowsMultipleSelection forKey:@"CPBrowserAllowsMultipleSelectionKey"];
     [aCoder encodeObject:_delegate forKey:@"CPBrowserDelegateKey"];
