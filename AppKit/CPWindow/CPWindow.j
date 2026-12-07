@@ -95,6 +95,13 @@ var CPWindowDelegate_windowShouldClose_             = 1 << 1,
     CPWindowDelegate_windowWillUseStandardFrame_defaultFrame_ = 1 << 6;
 
 
+/*
+    The windows that hold each frame autosave name. A name belongs to at most one window at a
+    time, as in AppKit.
+*/
+var CPWindowFrameAutosaveWindows = {},
+    CPWindowFrameAutosaveKeyPrefix = @"CPWindow Frame ";
+
 var CPWindowSaveImage       = nil,
 
     CPWindowResizeTime      = 0.2,
@@ -262,6 +269,8 @@ var CPWindowActionMessageKeys = [
     BOOL                                _keyViewLoopIsDirty;
 
     BOOL                                _sharesChromeWithPlatformWindow;
+
+    CPString                            _frameAutosaveName;
 
     // Bridge Support
     DOMElement                          _DOMElement;
@@ -809,7 +818,8 @@ CPTexturedBackgroundWindowMask
         }
 
         var size = _frame.size,
-            newSize = frame.size;
+            newSize = frame.size,
+            sizeChanged = NO;
 
         // The delegate may change the proposed size, so ask it before the size is stored in _frame.
         if (!_isAnimating && !CGSizeEqualToSize(size, newSize))
@@ -817,6 +827,7 @@ CPTexturedBackgroundWindowMask
 
         if (!CGSizeEqualToSize(size, newSize))
         {
+            sizeChanged = YES;
             size.width = newSize.width;
             size.height = newSize.height;
 
@@ -834,6 +845,10 @@ CPTexturedBackgroundWindowMask
 
         if (originMoved)
             [self _moveChildWindows:delta];
+
+        // A window with a frame autosave name saves each move and resize, as in AppKit.
+        if (_frameAutosaveName && !_isAnimating && (originMoved || sizeChanged))
+            [self saveFrameUsingName:_frameAutosaveName];
     }
 
     if ([_platformWindow _canUpdateContentRect] && _isFullPlatformWindow && _platformWindow != [CPPlatformWindow primaryPlatformWindow])
@@ -4727,12 +4742,14 @@ var interpolate = function(fromValue, toValue, progress)
 {
     [_window _setAnimating:NO];
     [_window _endLiveResize];
+    [_window _saveFrameIfAutosaving];
 }
 
 - (void)animationDidEnd:(CPAnimation)animation
 {
     [_window _setAnimating:NO];
     [_window _endLiveResize];
+    [_window _saveFrameIfAutosaving];
 }
 
 @end
@@ -5291,6 +5308,164 @@ var interpolate = function(fromValue, toValue, progress)
 {
     [_windowView _setThemeIncludingDescendants:aTheme];
     [_shadowView _setThemeIncludingDescendants:aTheme];
+}
+
+@end
+
+/*
+    2026-12-07: CPWindow could not save and restore its frame. AppKit's frame autosave API was
+    missing, so an application lost its window sizes and positions on every reload. CPWindow
+    now saves its frame in the user defaults under its frame autosave name whenever it moves or
+    resizes, and takes the saved frame when the name is set.
+
+    The saved string holds the window's frame, then the visible frame of its platform window,
+    eight numbers in all, as AppKit's string holds the frame and the screen's visible frame.
+*/
+@implementation CPWindow (FrameAutosave)
+
+/*!
+    Removes the frame saved under aName from the user defaults.
+*/
++ (void)removeFrameUsingName:(CPString)aName
+{
+    if (aName)
+        [[CPUserDefaults standardUserDefaults] removeObjectForKey:CPWindowFrameAutosaveKeyPrefix + aName];
+}
+
+/*!
+    Sets the name under which the window saves its frame. If a frame is saved under the name,
+    the window takes it. A name belongs to one window at a time: the method returns NO, and
+    changes nothing, if another window holds aName. An empty or nil name stops the saving.
+*/
+- (BOOL)setFrameAutosaveName:(CPString)aName
+{
+    aName = aName || @"";
+
+    if (aName === (_frameAutosaveName || @""))
+        return YES;
+
+    var holder = CPWindowFrameAutosaveWindows[aName];
+
+    if (aName && holder && holder !== self)
+        return NO;
+
+    if (_frameAutosaveName)
+        delete CPWindowFrameAutosaveWindows[_frameAutosaveName];
+
+    _frameAutosaveName = aName || nil;
+
+    if (_frameAutosaveName)
+    {
+        CPWindowFrameAutosaveWindows[_frameAutosaveName] = self;
+
+        if (![self setFrameUsingName:_frameAutosaveName])
+            [self saveFrameUsingName:_frameAutosaveName];
+    }
+
+    return YES;
+}
+
+/*!
+    Returns the name under which the window saves its frame, or the empty string.
+*/
+- (CPString)frameAutosaveName
+{
+    return _frameAutosaveName || @"";
+}
+
+/*!
+    Saves the window's frame in the user defaults under aName.
+*/
+- (void)saveFrameUsingName:(CPString)aName
+{
+    if (aName)
+        [[CPUserDefaults standardUserDefaults] setObject:[self stringWithSavedFrame] forKey:CPWindowFrameAutosaveKeyPrefix + aName];
+}
+
+/*!
+    Sets the window's frame from the frame saved under aName. Returns NO if no frame is saved
+    under the name.
+*/
+- (BOOL)setFrameUsingName:(CPString)aName
+{
+    return [self setFrameUsingName:aName force:NO];
+}
+
+/*!
+    Sets the window's frame from the frame saved under aName. A window that is not resizable
+    takes only the saved origin, unless shouldForce is YES. Returns NO if no frame is saved
+    under the name.
+*/
+- (BOOL)setFrameUsingName:(CPString)aName force:(BOOL)shouldForce
+{
+    var savedFrame = aName ? [[CPUserDefaults standardUserDefaults] objectForKey:CPWindowFrameAutosaveKeyPrefix + aName] : nil;
+
+    if (!savedFrame)
+        return NO;
+
+    if (!shouldForce && !(_styleMask & CPResizableWindowMask))
+    {
+        var frame = [self _frameFromSavedFrameString:savedFrame];
+
+        if (!frame)
+            return NO;
+
+        [self setFrameOrigin:frame.origin];
+        return YES;
+    }
+
+    return [self _setFrameFromSavedFrameString:savedFrame];
+}
+
+/*!
+    Returns the window's frame as a string to save: the frame, then the visible frame of the
+    window's platform window.
+*/
+- (CPString)stringWithSavedFrame
+{
+    var frame = [self frame],
+        visibleFrame = [[self platformWindow] visibleFrame] || CGRectMakeZero();
+
+    return [frame.origin.x, frame.origin.y, frame.size.width, frame.size.height,
+            visibleFrame.origin.x, visibleFrame.origin.y, visibleFrame.size.width, visibleFrame.size.height].join(@" ");
+}
+
+/*!
+    Sets the window's frame from a string made by stringWithSavedFrame.
+*/
+- (void)setFrameFromString:(CPString)aString
+{
+    [self _setFrameFromSavedFrameString:aString];
+}
+
+/*
+    An animated change of frame saves nothing while it runs, so its end saves the final frame.
+*/
+- (void)_saveFrameIfAutosaving
+{
+    if (_frameAutosaveName)
+        [self saveFrameUsingName:_frameAutosaveName];
+}
+
+- (CGRect)_frameFromSavedFrameString:(CPString)aString
+{
+    var values = String(aString).split(/\s+/).filter(function(aValue) { return aValue.length; }).map(parseFloat);
+
+    if (values.length < 4 || values.slice(0, 4).some(isNaN))
+        return nil;
+
+    return CGRectMake(values[0], values[1], values[2], values[3]);
+}
+
+- (BOOL)_setFrameFromSavedFrameString:(CPString)aString
+{
+    var frame = [self _frameFromSavedFrameString:aString];
+
+    if (!frame)
+        return NO;
+
+    [self setFrame:frame];
+    return YES;
 }
 
 @end

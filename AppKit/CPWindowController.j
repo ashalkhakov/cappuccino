@@ -67,6 +67,8 @@
     CPView              _viewControllerContainerView;
 
     CPViewController    _pendingContentViewController;
+
+    CPString            _windowFrameAutosaveName;
 }
 
 - (id)init
@@ -213,10 +215,20 @@
 {
     [_window setWindowController:nil];
 
+    /*
+        The frame autosave name moves with the controller from its old window to its new one,
+        so the old window gives it up first.
+    */
+    if (_windowFrameAutosaveName && _window !== aWindow)
+        [_window setFrameAutosaveName:@""];
+
     _window = aWindow;
 
     [_window setWindowController:self];
     [_window setNextResponder:self];
+
+    if (_windowFrameAutosaveName)
+        [_window setFrameAutosaveName:_windowFrameAutosaveName];
 
     if (_window && _pendingContentViewController)
     {
@@ -225,6 +237,26 @@
         _pendingContentViewController = nil;
         [_window setContentViewController:viewController];
     }
+}
+
+/*!
+    Returns the name under which the controller's window saves its frame, or the empty string.
+*/
+- (CPString)windowFrameAutosaveName
+{
+    return _windowFrameAutosaveName || @"";
+}
+
+/*!
+    Sets the name under which the controller's window saves its frame, and gives it to the
+    window if it is loaded. The controller gives the name to each window it later controls.
+*/
+- (void)setWindowFrameAutosaveName:(CPString)aName
+{
+    _windowFrameAutosaveName = aName || nil;
+
+    if (_window)
+        [_window setFrameAutosaveName:aName];
 }
 
 /*!
