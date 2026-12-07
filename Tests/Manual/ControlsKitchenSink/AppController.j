@@ -78,7 +78,7 @@ var KitchenSinkAppearanceKey    = @"KitchenSinkAppearance",
 - (IBAction)newWindow:(id)sender
 {
     var offset = (_windowCounter % 6) * 28.0,
-        rect = CGRectMake(50.0 + offset, 50.0 + offset, 680.0, 500.0),
+        rect = CGRectMake(50.0 + offset, 50.0 + offset, 680.0, 540.0),
         wc = [[KitchenSinkWindowController alloc] initWithContentRect:rect isHUD:NO enabled:YES];
 
     _windowCounter++;

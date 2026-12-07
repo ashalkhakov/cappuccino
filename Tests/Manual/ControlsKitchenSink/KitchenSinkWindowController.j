@@ -169,7 +169,7 @@ var KitchenSinkWindowAppearanceNames    = [CPAppearanceNameAqua, CPAppearanceNam
 - (void)_recreateWindowForHUD:(BOOL)isHUD
 {
     var oldWindow = [self window],
-        frame = oldWindow ? [oldWindow frame] : CGRectMake(50.0, 50.0, 680.0, 500.0),
+        frame = oldWindow ? [oldWindow frame] : CGRectMake(50.0, 50.0, 680.0, 540.0),
         wasVisible = oldWindow ? [oldWindow isVisible] : YES,
         styleMask = [self _styleMaskForHUD:isHUD],
         newWindow = [[CPWindow alloc] initWithContentRect:frame styleMask:styleMask];

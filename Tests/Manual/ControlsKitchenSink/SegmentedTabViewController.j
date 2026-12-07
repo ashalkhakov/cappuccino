@@ -24,8 +24,13 @@
  */
 
 /*
-    The Segmented tab shows CPSegmentedControl: samples of each use on the left, and an
-    inspector over one live control on the right.
+    The Segmented tab shows CPSegmentedControl in two panes, chosen by a segmented control at the
+    top of the tab. Basics holds samples of each use on the left and an inspector over one live
+    control on the right. Demos holds uses that wait for the cell-based CPSegmentedControl
+    (SegmentedDemosViewController.j).
+
+    The pane switcher is itself one of the most common uses of a segmented control: a select-one
+    control that chooses the pane of a tab view without tabs.
 
     A segmented control is one control with several segments, not a row of buttons. It has one
     target and one action; the action tells which segment the user chose through selectedSegment
@@ -47,6 +52,7 @@
 
 @import "KitchenSinkTabViewController.j"
 @import "KitchenSinkColumnsView.j"
+@import "SegmentedDemosViewController.j"
 
 var SegmentedTabMargin          = 15.0,
     SegmentedTabInnerX          = 15.0,
@@ -60,6 +66,9 @@ var SegmentedTabMargin          = 15.0,
 
 @implementation SegmentedTabViewController : KitchenSinkTabViewController
 {
+    CPTabView                       _paneTabView;
+    SegmentedDemosViewController    _demosController;
+
     CPDictionary        _sampleNames;
     CPTextField         _actionField;
 
@@ -90,6 +99,56 @@ var SegmentedTabMargin          = 15.0,
 
 - (void)loadView
 {
+    var tabView = [[CPView alloc] initWithFrame:CGRectMake(0.0, 0.0, 560.0, 500.0)],
+        switcherY = 10.0,
+        paneY = switcherY + SegmentedTabControlHeight + 4.0,
+        switcher = [[CPSegmentedControl alloc] initWithFrame:CGRectMake(0.0, switcherY, 0.0, SegmentedTabControlHeight)];
+
+    [switcher setSegmentCount:2];
+    [switcher setLabel:@"Basics" forSegment:0];
+    [switcher setLabel:@"Demos" forSegment:1];
+    [switcher setSelectedSegment:0];
+    [switcher setTarget:self];
+    [switcher setAction:@selector(choosePane:)];
+    [switcher setFrameOrigin:CGPointMake(FLOOR((CGRectGetWidth([tabView bounds]) - CGRectGetWidth([switcher frame])) / 2.0), switcherY)];
+    [switcher setAutoresizingMask:CPViewMinXMargin | CPViewMaxXMargin];
+    [tabView addSubview:switcher];
+
+    _paneTabView = [[CPTabView alloc] initWithFrame:CGRectMake(0.0, paneY, CGRectGetWidth([tabView bounds]), CGRectGetHeight([tabView bounds]) - paneY)];
+    [_paneTabView setTabViewType:CPNoTabsNoBorder];
+    [_paneTabView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [tabView addSubview:_paneTabView];
+
+    _demosController = [[SegmentedDemosViewController alloc] init];
+
+    [self _addPane:[self _makeBasicsView] identifier:@"Basics"];
+    [self _addPane:[_demosController view] identifier:@"Demos"];
+
+    [self setView:tabView];
+    [self _refreshInspector];
+}
+
+- (void)_addPane:(CPView)aView identifier:(CPString)anIdentifier
+{
+    var item = [[CPTabViewItem alloc] initWithIdentifier:anIdentifier];
+
+    [aView setFrame:[_paneTabView bounds]];
+    [aView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [item setLabel:anIdentifier];
+    [item setView:aView];
+    [_paneTabView addTabViewItem:item];
+}
+
+- (void)choosePane:(id)sender
+{
+    [_paneTabView selectTabViewItemAtIndex:[sender selectedSegment]];
+}
+
+/*
+    The Basics pane: the samples and the inspector, side by side.
+*/
+- (CPView)_makeBasicsView
+{
     var containerView = [[KitchenSinkColumnsView alloc] initWithFrame:CGRectMake(0.0, 0.0, 560.0, 460.0)],
         boxWidth = (CGRectGetWidth([containerView bounds]) - 3.0 * SegmentedTabMargin) / 2.0,
         samplesBox = [self _makeSamplesBoxWithWidth:boxWidth],
@@ -100,9 +159,8 @@ var SegmentedTabMargin          = 15.0,
     [inspectorBox setFrameSize:CGSizeMake(boxWidth, height)];
 
     [containerView setLeftColumn:samplesBox rightColumn:inspectorBox margin:SegmentedTabMargin];
-    [self setView:containerView];
 
-    [self _refreshInspector];
+    return containerView;
 }
 
 // --------------------------------------------------------------------------------
