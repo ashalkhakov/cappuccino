@@ -33,7 +33,9 @@
     child:ofItem: give each column's items, isLeafItem: says which items open no further
     column, and objectValueForItem: gives the text of a row.
 
-    Below the browser, check boxes change the selection settings, and fields show the selection,
+    Below the browser, two radio buttons choose the small or the large sample tree; the large
+    one makes the columns scroll. They share a superview and an action, so they form one radio
+    group, as in AppKit. Check boxes change the selection settings, and fields show the selection,
     the path to it, and the last action. The path is built here from the selected row of each
     column, because CPBrowser has no path API yet (AppKit's path, setPath: and pathSeparator).
 */
@@ -94,6 +96,28 @@ var BrowserTabMargin        = 20.0,
     [containerView addSubview:_browser];
     y += BrowserTabBrowserHeight + BrowserTabRowGap;
 
+    [self _addLabel:@"Sample data:" toView:containerView atY:y];
+
+    var radioX = BrowserTabMargin + BrowserTabLabelWidth,
+        sizeTitles = [@"Small", @"Large"];
+
+    for (var i = 0; i < sizeTitles.length; i++)
+    {
+        var radio = [CPRadio radioWithTitle:sizeTitles[i]];
+
+        [radio setTag:i];
+        [radio setState:i === 0 ? CPOnState : CPOffState];
+        [radio setTarget:self];
+        [radio setAction:@selector(chooseSampleData:)];
+        [radio sizeToFit];
+        [radio setFrameOrigin:CGPointMake(radioX, y + 3.0)];
+        [containerView addSubview:radio];
+
+        radioX += CGRectGetWidth([radio frame]) + 20.0;
+    }
+
+    y += BrowserTabFieldHeight + BrowserTabRowGap;
+
     /*
         The selection settings. A change applies to the next selection the user makes.
     */
@@ -137,11 +161,9 @@ var BrowserTabMargin        = 20.0,
 */
 - (CPTextField)_addField:(CPString)aLabel toView:(CPView)aView atY:(float)y width:(float)aWidth
 {
-    var label = [CPTextField labelWithTitle:aLabel],
-        field = [[CPTextField alloc] initWithFrame:CGRectMake(BrowserTabMargin + BrowserTabLabelWidth, y, aWidth - BrowserTabLabelWidth, BrowserTabFieldHeight)];
+    var field = [[CPTextField alloc] initWithFrame:CGRectMake(BrowserTabMargin + BrowserTabLabelWidth, y, aWidth - BrowserTabLabelWidth, BrowserTabFieldHeight)];
 
-    [label setFrameOrigin:CGPointMake(BrowserTabMargin, y + 4.0)];
-    [aView addSubview:label];
+    [self _addLabel:aLabel toView:aView atY:y];
 
     [field setEditable:NO];
     [field setSelectable:YES];
@@ -150,6 +172,14 @@ var BrowserTabMargin        = 20.0,
     [aView addSubview:field];
 
     return field;
+}
+
+- (void)_addLabel:(CPString)aLabel toView:(CPView)aView atY:(float)y
+{
+    var label = [CPTextField labelWithTitle:aLabel];
+
+    [label setFrameOrigin:CGPointMake(BrowserTabMargin, y + 4.0)];
+    [aView addSubview:label];
 }
 
 // --------------------------------------------------------------------------------
@@ -202,6 +232,18 @@ var BrowserTabMargin        = 20.0,
     var item = [sender selectedItem];
 
     [_actionField setStringValue:[CPString stringWithFormat:@"Double click: %@", item ? [item objectForKey:@"name"] : @"(no item)"]];
+}
+
+/*
+    A new tree replaces every column, so the browser reloads from column zero.
+*/
+- (void)chooseSampleData:(id)sender
+{
+    _tree = [sender tag] === 1 ? KitchenSinkLargeSampleTree() : KitchenSinkSampleTree();
+
+    [_browser loadColumnZero];
+    [_actionField setStringValue:@""];
+    [self _showSelection];
 }
 
 - (void)toggleMultipleSelection:(id)sender
