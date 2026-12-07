@@ -1181,6 +1181,13 @@ CPBrowserUserColumnResizing = 2;
         if ([aCoder containsValueForKey:@"CPBrowserMaxVisibleColumnsKey"])
             _maxVisibleColumns = [aCoder decodeIntForKey:@"CPBrowserMaxVisibleColumnsKey"];
 
+        /*
+            2026-12-07: The default column width was not archived, so a browser from a cib or
+            an archive took 140 whatever its own width was.
+        */
+        if ([aCoder containsValueForKey:@"CPBrowserDefaultColumnWidthKey"])
+            _defaultColumnWidth = [aCoder decodeFloatForKey:@"CPBrowserDefaultColumnWidthKey"];
+
         [self setDelegate:[aCoder decodeObjectForKey:@"CPBrowserDelegateKey"]];
         [self setAutohidesScroller:[aCoder decodeBoolForKey:@"CPBrowserAutohidesScrollerKey"]];
     }
@@ -1208,6 +1215,7 @@ CPBrowserUserColumnResizing = 2;
     [aCoder encodeBool:_separatesColumns forKey:@"CPBrowserSeparatesColumnsKey"];
     [aCoder encodeInt:_columnResizingType forKey:@"CPBrowserColumnResizingTypeKey"];
     [aCoder encodeInt:_maxVisibleColumns forKey:@"CPBrowserMaxVisibleColumnsKey"];
+    [aCoder encodeFloat:_defaultColumnWidth forKey:@"CPBrowserDefaultColumnWidthKey"];
 }
 
 @end

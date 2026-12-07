@@ -452,6 +452,18 @@
     [self assert:0 equals:browser._emptyColumns.length message:@"no empty columns"];
 }
 
+/*
+    2026-12-07: The default column width was not archived.
+*/
+- (void)testTheDefaultColumnWidthSurvivesArchiving
+{
+    [browser setDefaultColumnWidth:175.0];
+
+    var decoded = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:browser]];
+
+    [self assert:175.0 equals:[decoded defaultColumnWidth]];
+}
+
 @end
 
 @implementation CPBrowserDelegate : CPObject
