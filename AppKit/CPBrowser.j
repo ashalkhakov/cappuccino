@@ -24,6 +24,7 @@
 @import <Foundation/CPIndexSet.j>
 
 @import "CPControl.j"
+@import "CPCursor.j"
 @import "CPImage.j"
 @import "CPScrollView.j"
 @import "CPTableView.j"
@@ -82,7 +83,19 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
     The width of the divider that a browser that separates its columns draws after each column.
 */
 var CPBrowserColumnDividerWidth = 1.0,
+    CPBrowserColumnDividerHitInset = 3.0,
     CPBrowserResizeControlHeight = 14.0;
+
+/*!
+    How the columns of a browser are sized, as in AppKit:
+    - CPBrowserNoColumnResizing: the columns keep their widths, and the user cannot resize them.
+    - CPBrowserAutoColumnResizing: the columns share the browser's width.
+    - CPBrowserUserColumnResizing: the user resizes each column by dragging its divider, or
+      the grabber at its foot where columns show legacy scrollers.
+*/
+CPBrowserNoColumnResizing   = 0;
+CPBrowserAutoColumnResizing = 1;
+CPBrowserUserColumnResizing = 2;
 
 @implementation CPBrowser : CPControl
 {
@@ -118,6 +131,7 @@ var CPBrowserColumnDividerWidth = 1.0,
 
     BOOL                    _separatesColumns;
     CPArray                 _columnDividers;
+    CPInteger               _columnResizingType;
 }
 
 + (CPString)defaultThemeClass
@@ -161,6 +175,7 @@ var CPBrowserColumnDividerWidth = 1.0,
     _allowsEmptySelection = YES;
     _separatesColumns = YES;
     _columnDividers = [];
+    _columnResizingType = CPBrowserUserColumnResizing;
     _tableViewClass = [_CPBrowserTableView class];
 
     /*
@@ -186,7 +201,8 @@ var CPBrowserColumnDividerWidth = 1.0,
         theme gives the scroll view a content inset, the content view was taller
         than the clip view and could scroll.
     */
-    _contentView = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 0, CGRectGetHeight([[_horizontalScrollView contentView] bounds]))];
+    _contentView = [[_CPBrowserContentView alloc] initWithFrame:CGRectMake(0, 0, 0, CGRectGetHeight([[_horizontalScrollView contentView] bounds]))];
+    [_contentView _setBrowser:self];
     [_contentView setAutoresizingMask:CPViewHeightSizable];
 
     [_horizontalScrollView setDocumentView:_contentView];
@@ -431,7 +447,8 @@ var CPBrowserColumnDividerWidth = 1.0,
         height was.
     */
     var xOrigin = 0,
-        scrollerWidth = [CPScroller scrollerWidth],
+        stripWidth = [self _columnStripWidth],
+        showsGrabbers = [self _columnsShowGrabbers],
         height = CGRectGetHeight([[_horizontalScrollView contentView] bounds]);
 
     for (var i = 0, count = _tableViews.length; i < count; i++)
@@ -446,22 +463,73 @@ var CPBrowserColumnDividerWidth = 1.0,
         [[tableView tableColumnWithIdentifier:"Leaf"] setWidth:_leafWidth];
 
         [tableView setRowHeight:_rowHeight];
-        [tableView setFrameSize:CGSizeMake(width - scrollerWidth, tableHeight)];
+        [tableView setFrameSize:CGSizeMake(width - stripWidth, tableHeight)];
         [scrollView setFrameOrigin:CGPointMake(xOrigin, 0)];
         [scrollView setFrameSize:CGSizeMake(width, height)];
+        [[scrollView _resizeControl] setHidden:!showsGrabbers];
 
         xOrigin += width;
 
         if (_separatesColumns)
         {
-            [[self _columnDividerAtIndex:i] setFrame:CGRectMake(xOrigin, 0, CPBrowserColumnDividerWidth, height)];
+            var divider = [self _columnDividerAtIndex:i];
+
+            [divider setFrame:CGRectMake(xOrigin, 0, CPBrowserColumnDividerWidth, height)];
+            [divider _setColumnIndex:i];
             xOrigin += CPBrowserColumnDividerWidth;
         }
     }
 
     [self _removeColumnDividersFromIndex:_separatesColumns ? count : 0];
     [_contentView setFrameSize:CGSizeMake(xOrigin, height)];
+    [_contentView updateTrackingAreas];
     [self setNeedsLayout];
+}
+
+/*
+    2026-12-07: Each column kept a strip of legacy scroller width beside its table view in
+    every scroller style, with a grabber at its foot. In AppKit that strip belongs to the
+    legacy style, where it holds the scroller's track; with overlay scrollers the column's
+    rows run its full width, the scroller lies over them, and the column has no grabber.
+*/
+- (float)_columnStripWidth
+{
+    return [self _columnScrollerStyle] === CPScrollerStyleLegacy ? [CPScroller scrollerWidth] : 0.0;
+}
+
+- (CPScrollerStyle)_columnScrollerStyle
+{
+    return _tableViews.length ? [[_tableViews[0] enclosingScrollView] scrollerStyle] : [CPScrollView globalScrollerStyle];
+}
+
+/*
+    A column shows its grabber only where the user resizes columns and the column has the
+    legacy strip to hold it.
+*/
+- (BOOL)_columnsShowGrabbers
+{
+    return _columnResizingType === CPBrowserUserColumnResizing && [self _columnScrollerStyle] === CPScrollerStyleLegacy;
+}
+
+/*!
+    Returns how the browser sizes its columns: CPBrowserNoColumnResizing,
+    CPBrowserAutoColumnResizing or CPBrowserUserColumnResizing.
+*/
+- (CPInteger)columnResizingType
+{
+    return _columnResizingType;
+}
+
+/*!
+    Sets how the browser sizes its columns.
+*/
+- (void)setColumnResizingType:(CPInteger)aType
+{
+    if (_columnResizingType === aType)
+        return;
+
+    _columnResizingType = aType;
+    [self tile];
 }
 
 /*
@@ -476,7 +544,8 @@ var CPBrowserColumnDividerWidth = 1.0,
 
     if (!divider)
     {
-        divider = [[CPView alloc] initWithFrame:CGRectMakeZero()];
+        divider = [[_CPBrowserColumnDivider alloc] initWithFrame:CGRectMakeZero()];
+        [divider _setBrowser:self];
         [divider setBackgroundColor:[self currentValueForThemeAttribute:@"column-divider-color"]];
         [_contentView addSubview:divider];
         _columnDividers[anIndex] = divider;
@@ -681,13 +750,13 @@ var CPBrowserColumnDividerWidth = 1.0,
 - (float)columnContentWidthForColumnWidth:(float)aWidth
 {
     var columnSpacing = [_tableViews[0] intercellSpacing].width;
-    return aWidth - (_leafWidth + columnSpacing + (_delegateSupportsImages ? _imageWidth + columnSpacing : 0)) - columnSpacing - [CPScroller scrollerWidth];
+    return aWidth - (_leafWidth + columnSpacing + (_delegateSupportsImages ? _imageWidth + columnSpacing : 0)) - columnSpacing - [self _columnStripWidth];
 }
 
 - (float)columnWidthForColumnContentWidth:(float)aWidth
 {
     var columnSpacing = [_tableViews[0] intercellSpacing].width;
-    return aWidth + (_leafWidth + columnSpacing + (_delegateSupportsImages ? _imageWidth + columnSpacing: 0)) + columnSpacing + [CPScroller scrollerWidth];
+    return aWidth + (_leafWidth + columnSpacing + (_delegateSupportsImages ? _imageWidth + columnSpacing: 0)) + columnSpacing + [self _columnStripWidth];
 }
 
 - (void)setImageWidth:(float)aWidth
@@ -926,6 +995,9 @@ var CPBrowserColumnDividerWidth = 1.0,
         if ([aCoder containsValueForKey:@"CPBrowserSeparatesColumnsKey"])
             _separatesColumns = [aCoder decodeBoolForKey:@"CPBrowserSeparatesColumnsKey"];
 
+        if ([aCoder containsValueForKey:@"CPBrowserColumnResizingTypeKey"])
+            _columnResizingType = [aCoder decodeIntForKey:@"CPBrowserColumnResizingTypeKey"];
+
         [self setDelegate:[aCoder decodeObjectForKey:@"CPBrowserDelegateKey"]];
         [self setAutohidesScroller:[aCoder decodeBoolForKey:@"CPBrowserAutohidesScrollerKey"]];
     }
@@ -951,6 +1023,7 @@ var CPBrowserColumnDividerWidth = 1.0,
     [aCoder encodeFloat:_minColumnWidth forKey:@"CPBrowserMinColumnWidthKey"];
     [aCoder encodeObject:_columnWidths forKey:@"CPBrowserColumnWidthsKey"];
     [aCoder encodeBool:_separatesColumns forKey:@"CPBrowserSeparatesColumnsKey"];
+    [aCoder encodeInt:_columnResizingType forKey:@"CPBrowserColumnResizingTypeKey"];
 }
 
 @end
@@ -977,9 +1050,22 @@ var CPBrowserColumnDividerWidth = 1.0,
         [_imageView setImageScaling:CPImageScaleNone];
         [_imageView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
         [self addSubview:_imageView];
+
+        [self addTrackingArea:[[CPTrackingArea alloc] initWithRect:CGRectMakeZero()
+                                                           options:CPTrackingCursorUpdate | CPTrackingActiveInKeyWindow | CPTrackingInVisibleRect
+                                                             owner:self
+                                                          userInfo:nil]];
     }
 
     return self;
+}
+
+/*
+    The left-right resize cursor shows over the grabber, as in AppKit.
+*/
+- (void)cursorUpdate:(CPEvent)anEvent
+{
+    [[CPCursor resizeLeftRightCursor] set];
 }
 
 - (void)setImage:(CPImage)anImage
@@ -1016,6 +1102,115 @@ var CPBrowserColumnDividerWidth = 1.0,
 
 - (void)mouseUp:(CPEvent)anEvent
 {
+}
+
+@end
+
+/*
+    The divider after a column. Where the user resizes columns, dragging it resizes the column
+    before it, and the resize cursor shows over it, as in AppKit. The divider is one point wide;
+    the browser's content view gives it the mouse within a few points on either side, so it is
+    easy to hit.
+*/
+@implementation _CPBrowserColumnDivider : CPView
+{
+    CPBrowser   _browser;
+    CPInteger   _columnIndex;
+    float       _mouseDownX;
+    float       _width;
+}
+
+- (void)_setBrowser:(CPBrowser)aBrowser
+{
+    _browser = aBrowser;
+}
+
+- (void)_setColumnIndex:(CPInteger)anIndex
+{
+    _columnIndex = anIndex;
+}
+
+- (CPInteger)_columnIndex
+{
+    return _columnIndex;
+}
+
+- (void)mouseDown:(CPEvent)anEvent
+{
+    _mouseDownX = [anEvent locationInWindow].x;
+    _width = [_browser widthOfColumn:_columnIndex];
+}
+
+- (void)mouseDragged:(CPEvent)anEvent
+{
+    [_browser setWidth:_width + [anEvent locationInWindow].x - _mouseDownX ofColumn:_columnIndex];
+}
+
+- (void)mouseUp:(CPEvent)anEvent
+{
+}
+
+@end
+
+/*
+    The browser's content view, which holds the columns and the dividers. Where the user
+    resizes columns, it gives a point within CPBrowserColumnDividerHitInset of a divider to
+    that divider, and shows the resize cursor there.
+*/
+@implementation _CPBrowserContentView : CPView
+{
+    CPBrowser   _browser;
+}
+
+- (void)_setBrowser:(CPBrowser)aBrowser
+{
+    _browser = aBrowser;
+}
+
+- (CGRect)_hitRectOfDivider:(CPView)aDivider
+{
+    return CGRectInset([aDivider frame], -CPBrowserColumnDividerHitInset, 0.0);
+}
+
+- (CPView)hitTest:(CGPoint)aPoint
+{
+    if ([_browser columnResizingType] === CPBrowserUserColumnResizing && ![self isHidden])
+    {
+        var localPoint = [self convertPoint:aPoint fromView:[self superview]],
+            dividers = _browser._columnDividers;
+
+        for (var i = 0, count = dividers.length; i < count; i++)
+            if (CGRectContainsPoint([self _hitRectOfDivider:dividers[i]], localPoint))
+                return dividers[i];
+    }
+
+    return [super hitTest:aPoint];
+}
+
+- (void)updateTrackingAreas
+{
+    var areas = [[self trackingAreas] copy];
+
+    for (var i = 0, count = [areas count]; i < count; i++)
+        [self removeTrackingArea:areas[i]];
+
+    if ([_browser columnResizingType] === CPBrowserUserColumnResizing)
+    {
+        var dividers = _browser._columnDividers;
+
+        for (var i = 0, count = dividers.length; i < count; i++)
+            [self addTrackingArea:[[CPTrackingArea alloc] initWithRect:[self _hitRectOfDivider:dividers[i]]
+                                                               options:CPTrackingCursorUpdate | CPTrackingActiveInKeyWindow
+                                                                 owner:self
+                                                              userInfo:nil]];
+    }
+
+    [super updateTrackingAreas];
+}
+
+- (void)cursorUpdate:(CPEvent)anEvent
+{
+    [[CPCursor resizeLeftRightCursor] set];
 }
 
 @end
@@ -1076,9 +1271,19 @@ var CPBrowserColumnDividerWidth = 1.0,
                                           verticalGap:verticalGap
                                         horizontalGap:horizontalGap];
 
-    contentFrame.size.width = MIN(CGRectGetWidth(contentFrame), CGRectGetWidth(aFrame) - [CPScroller scrollerWidth]);
+    contentFrame.size.width = MIN(CGRectGetWidth(contentFrame), CGRectGetWidth(aFrame) - [_browser _columnStripWidth]);
 
     return contentFrame;
+}
+
+/*
+    A change of scroller style changes the column's strip, so the browser lays its columns out
+    again.
+*/
+- (void)setScrollerStyle:(CPScrollerStyle)aStyle
+{
+    [super setScrollerStyle:aStyle];
+    [_browser tile];
 }
 
 - (_CPBrowserResizeControl)_resizeControl

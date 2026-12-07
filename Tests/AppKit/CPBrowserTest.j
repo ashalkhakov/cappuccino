@@ -266,19 +266,122 @@
     2026-12-07: The clip view of a column covered the strip beside the table view whenever the
     vertical scroller was hidden or an overlay, so after a resize the table view widened itself
     over the strip and the grabber. The clip view of a column always leaves the strip free.
+
+    The strip exists only with legacy scrollers (see the tests of the overlay style below), so
+    this test runs in the legacy style.
 */
 - (void)testAResizedColumnLeavesTheStripBesideItsTableViewFree
 {
-    [browser setWidth:200.0 ofColumn:0];
+    [self inScrollerStyle:CPScrollerStyleLegacy perform:function()
+    {
+        [browser setWidth:200.0 ofColumn:0];
 
-    var tableView = [browser tableViewInColumn:0],
-        scrollView = [tableView enclosingScrollView],
-        clipView = [scrollView contentView],
-        strip = 200.0 - [CPScroller scrollerWidth];
+        var tableView = [browser tableViewInColumn:0],
+            scrollView = [tableView enclosingScrollView],
+            clipView = [scrollView contentView],
+            strip = 200.0 - [CPScroller scrollerWidth];
 
-    [self assert:strip equals:CGRectGetWidth([clipView frame]) message:@"the clip view ends at the strip"];
-    [self assert:strip equals:CGRectGetWidth([tableView frame]) message:@"the table view keeps the browser's width"];
-    [self assertTrue:CGRectGetMaxX([clipView frame]) <= CGRectGetMinX([[scrollView _resizeControl] frame]) message:@"nothing covers the grabber"];
+        [self assert:strip equals:CGRectGetWidth([clipView frame]) message:@"the clip view ends at the strip"];
+        [self assert:strip equals:CGRectGetWidth([tableView frame]) message:@"the table view keeps the browser's width"];
+        [self assertTrue:CGRectGetMaxX([clipView frame]) <= CGRectGetMinX([[scrollView _resizeControl] frame]) message:@"nothing covers the grabber"];
+    }];
+}
+
+/*
+    Runs aFunction with every scroll view in aStyle, and restores the global style after.
+*/
+- (void)inScrollerStyle:(CPScrollerStyle)aStyle perform:(Function)aFunction
+{
+    var previousStyle = [CPScrollView globalScrollerStyle];
+
+    [CPScrollView setGlobalScrollerStyle:aStyle];
+
+    try
+    {
+        aFunction();
+    }
+    finally
+    {
+        [CPScrollView setGlobalScrollerStyle:previousStyle];
+    }
+}
+
+/*
+    2026-12-07: CPBrowser had no columnResizingType. A browser made in code resizes its columns
+    by the user until automatic resizing exists; the type is archived.
+*/
+- (void)testTheColumnResizingTypeIsUserByDefaultAndSurvivesArchiving
+{
+    [self assert:CPBrowserUserColumnResizing equals:[browser columnResizingType]];
+
+    [browser setColumnResizingType:CPBrowserNoColumnResizing];
+
+    var decoded = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:browser]];
+
+    [self assert:CPBrowserNoColumnResizing equals:[decoded columnResizingType]];
+}
+
+/*
+    2026-12-07: Each column kept a strip of legacy scroller width, with a grabber, in every
+    scroller style. With overlay scrollers, as in AppKit, a column's rows run its full width and
+    it has no grabber.
+*/
+- (void)testWithOverlayScrollersAColumnHasNoStripAndNoGrabber
+{
+    [self inScrollerStyle:CPScrollerStyleOverlay perform:function()
+    {
+        [browser setWidth:200.0 ofColumn:0];
+
+        var tableView = [browser tableViewInColumn:0],
+            scrollView = [tableView enclosingScrollView];
+
+        [self assert:200.0 equals:CGRectGetWidth([[scrollView contentView] frame]) message:@"the clip view spans the column"];
+        [self assert:200.0 equals:CGRectGetWidth([tableView frame]) message:@"the table view spans the column"];
+        [self assertTrue:[[scrollView _resizeControl] isHidden] message:@"no grabber"];
+    }];
+}
+
+- (void)testWithLegacyScrollersOnlyUserResizingShowsTheGrabber
+{
+    [self inScrollerStyle:CPScrollerStyleLegacy perform:function()
+    {
+        var scrollView = [[browser tableViewInColumn:0] enclosingScrollView];
+
+        [self assertFalse:[[scrollView _resizeControl] isHidden] message:@"user resizing"];
+
+        [browser setColumnResizingType:CPBrowserNoColumnResizing];
+        [self assertTrue:[[scrollView _resizeControl] isHidden] message:@"no resizing"];
+    }];
+}
+
+/*
+    2026-12-07: The divider took no drag. Where the user resizes columns, the content view gives
+    a point within a few points of a divider to the divider, and a drag on it resizes the column
+    before it.
+*/
+- (void)testTheDividerTakesTheMouseNearItWhenTheUserResizesColumns
+{
+    var contentView = browser._contentView,
+        divider = browser._columnDividers[0],
+        nearPoint = [contentView convertPoint:CGPointMake(CGRectGetMaxX([divider frame]) + 2.0, 10.0) toView:[contentView superview]];
+
+    [self assert:divider same:[contentView hitTest:nearPoint] message:@"user resizing"];
+
+    [browser setColumnResizingType:CPBrowserNoColumnResizing];
+    [self assertFalse:[contentView hitTest:nearPoint] === divider message:@"no resizing"];
+}
+
+- (void)testDraggingADividerResizesItsColumn
+{
+    var divider = browser._columnDividers[0],
+        width = [browser widthOfColumn:0],
+        down = [CPEvent mouseEventWithType:CPLeftMouseDown location:CGPointMake(100.0, 10.0) modifierFlags:0 timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:0],
+        drag = [CPEvent mouseEventWithType:CPLeftMouseDragged location:CGPointMake(130.0, 10.0) modifierFlags:0 timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:0];
+
+    [divider mouseDown:down];
+    [divider mouseDragged:drag];
+
+    [self assert:width + 30.0 equals:[browser widthOfColumn:0]];
 }
 
 @end
