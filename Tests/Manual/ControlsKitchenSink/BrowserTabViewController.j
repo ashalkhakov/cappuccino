@@ -33,10 +33,11 @@
     child:ofItem: give each column's items, isLeafItem: says which items open no further
     column, and objectValueForItem: gives the text of a row.
 
-    Below the browser, two radio buttons choose the small or the large sample tree; the large
-    one makes the columns scroll. They share a superview and an action, so they form one radio
-    group, as in AppKit. Check boxes change the selection settings, and fields show the selection,
-    the path to it, and the last action. The path is built here from the selected row of each
+    Below the browser, a segmented control chooses the small or the large sample tree; the
+    large one makes the columns scroll. Another chooses how the columns are sized: no
+    resizing, automatic (equal columns that fill the browser, the default) or user (drag a
+    divider). Check boxes change the selection settings, and fields show the selection, the
+    path to it, and the last action. The path is built here from the selected row of each
     column, because CPBrowser has no path API yet (AppKit's path, setPath: and pathSeparator).
 */
 
@@ -108,25 +109,31 @@ var BrowserTabMargin        = 20.0,
     [[browserBox contentView] addSubview:_browser];
     y += BrowserTabBrowserHeight + BrowserTabRowGap;
 
-    [self _addLabel:@"Sample data:" toView:containerView atY:y];
+    var dataLabel = [self _addLabel:@"Sample data:" toView:containerView atY:y],
+        dataControl = [self _addSegmentedControlWithTitles:[@"Small", @"Large"] selected:0 action:@selector(chooseSampleData:) toView:containerView atX:BrowserTabMargin + BrowserTabLabelWidth y:y];
 
-    var radioX = BrowserTabMargin + BrowserTabLabelWidth,
-        sizeTitles = [@"Small", @"Large"];
+    /*
+        The column resizing type, on the same row. The segment tags are CPBrowser's constants,
+        so the browser starts with its default, automatic resizing, chosen.
+    */
+    var resizingLabel = [CPTextField labelWithTitle:@"Resizing:"];
 
-    for (var i = 0; i < sizeTitles.length; i++)
-    {
-        var radio = [CPRadio radioWithTitle:sizeTitles[i]];
+    [resizingLabel setFrameOrigin:CGPointMake(CGRectGetMaxX([dataControl frame]) + 30.0, y + 4.0)];
+    [containerView addSubview:resizingLabel];
 
-        [radio setTag:i];
-        [radio setState:i === 0 ? CPOnState : CPOffState];
-        [radio setTarget:self];
-        [radio setAction:@selector(chooseSampleData:)];
-        [radio sizeToFit];
-        [radio setFrameOrigin:CGPointMake(radioX, y + 3.0)];
-        [containerView addSubview:radio];
+    var resizingControl = [self _addSegmentedControlWithTitles:[@"None", @"Automatic", @"User"]
+                                                      selected:[_browser columnResizingType]
+                                                        action:@selector(chooseColumnResizing:)
+                                                        toView:containerView
+                                                           atX:CGRectGetMaxX([resizingLabel frame]) + 8.0
+                                                             y:y];
 
-        radioX += CGRectGetWidth([radio frame]) + 20.0;
-    }
+    /*
+        A segmented control is shorter than a text field, so each label of this row is centred
+        on its control, not set at the offset that suits the fields below.
+    */
+    [self _centreLabel:dataLabel onControl:dataControl];
+    [self _centreLabel:resizingLabel onControl:resizingControl];
 
     y += BrowserTabFieldHeight + BrowserTabRowGap;
 
@@ -186,12 +193,43 @@ var BrowserTabMargin        = 20.0,
     return field;
 }
 
-- (void)_addLabel:(CPString)aLabel toView:(CPView)aView atY:(float)y
+/*
+    A select-one segmented control with a segment for each title; the tag of each segment is
+    its index. The control sizes itself to its segments.
+*/
+- (CPSegmentedControl)_addSegmentedControlWithTitles:(CPArray)titles selected:(int)aSelection action:(SEL)anAction toView:(CPView)aView atX:(float)x y:(float)y
+{
+    var control = [[CPSegmentedControl alloc] initWithFrame:CGRectMake(x, y, 0.0, 24.0)];
+
+    [control setSegmentCount:titles.length];
+
+    for (var i = 0; i < titles.length; i++)
+    {
+        [control setLabel:titles[i] forSegment:i];
+        [control setTag:i forSegment:i];
+    }
+
+    [control setSelectedSegment:aSelection];
+    [control setTarget:self];
+    [control setAction:anAction];
+    [aView addSubview:control];
+
+    return control;
+}
+
+- (CPTextField)_addLabel:(CPString)aLabel toView:(CPView)aView atY:(float)y
 {
     var label = [CPTextField labelWithTitle:aLabel];
 
     [label setFrameOrigin:CGPointMake(BrowserTabMargin, y + 4.0)];
     [aView addSubview:label];
+
+    return label;
+}
+
+- (void)_centreLabel:(CPTextField)aLabel onControl:(CPView)aControl
+{
+    [aLabel setFrameOrigin:CGPointMake(CGRectGetMinX([aLabel frame]), ROUND(CGRectGetMidY([aControl frame]) - CGRectGetHeight([aLabel frame]) / 2.0))];
 }
 
 // --------------------------------------------------------------------------------
@@ -251,11 +289,20 @@ var BrowserTabMargin        = 20.0,
 */
 - (void)chooseSampleData:(id)sender
 {
-    _tree = [sender tag] === 1 ? KitchenSinkLargeSampleTree() : KitchenSinkSampleTree();
+    _tree = [sender selectedTag] === 1 ? KitchenSinkLargeSampleTree() : KitchenSinkSampleTree();
 
     [_browser loadColumnZero];
     [_actionField setStringValue:@""];
     [self _showSelection];
+}
+
+/*
+    The tags of the resizing segments are CPBrowserNoColumnResizing,
+    CPBrowserAutoColumnResizing and CPBrowserUserColumnResizing.
+*/
+- (void)chooseColumnResizing:(id)sender
+{
+    [_browser setColumnResizingType:[sender selectedTag]];
 }
 
 - (void)toggleMultipleSelection:(id)sender
