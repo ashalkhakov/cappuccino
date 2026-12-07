@@ -132,6 +132,8 @@ CPBrowserUserColumnResizing = 2;
     BOOL                    _separatesColumns;
     CPArray                 _columnDividers;
     CPInteger               _columnResizingType;
+    CPInteger               _maxVisibleColumns;
+    CPArray                 _emptyColumns;
 }
 
 + (CPString)defaultThemeClass
@@ -175,7 +177,13 @@ CPBrowserUserColumnResizing = 2;
     _allowsEmptySelection = YES;
     _separatesColumns = YES;
     _columnDividers = [];
-    _columnResizingType = CPBrowserUserColumnResizing;
+    /*
+        AppKit's default for a browser made in code is automatic resizing (checked natively,
+        2026-12-07), which is also Interface Builder's.
+    */
+    _columnResizingType = CPBrowserAutoColumnResizing;
+    _maxVisibleColumns = 3;
+    _emptyColumns = [];
     _tableViewClass = [_CPBrowserTableView class];
 
     /*
@@ -449,13 +457,15 @@ CPBrowserUserColumnResizing = 2;
     var xOrigin = 0,
         stripWidth = [self _columnStripWidth],
         showsGrabbers = [self _columnsShowGrabbers],
-        height = CGRectGetHeight([[_horizontalScrollView contentView] bounds]);
+        height = CGRectGetHeight([[_horizontalScrollView contentView] bounds]),
+        isAutomatic = _columnResizingType === CPBrowserAutoColumnResizing,
+        automaticWidth = isAutomatic ? [self _automaticColumnWidth] : 0.0;
 
     for (var i = 0, count = _tableViews.length; i < count; i++)
     {
         var tableView = _tableViews[i],
             scrollView = [tableView enclosingScrollView],
-            width = [self widthOfColumn:i],
+            width = isAutomatic ? automaticWidth : [self widthOfColumn:i],
             tableHeight = CGRectGetHeight([tableView bounds]);
 
         [[tableView tableColumnWithIdentifier:"Image"] setWidth:_imageWidth];
@@ -480,10 +490,164 @@ CPBrowserUserColumnResizing = 2;
         }
     }
 
-    [self _removeColumnDividersFromIndex:_separatesColumns ? count : 0];
+    /*
+        With automatic resizing the browser shows its visible columns in full: where fewer
+        columns are loaded than are visible, empty columns fill the rest of its width, as in
+        AppKit.
+    */
+    var emptyCount = isAutomatic ? MAX(0, [self _automaticVisibleColumnCount] - count) : 0;
+
+    for (var e = 0; e < emptyCount; e++)
+    {
+        [[self _emptyColumnAtIndex:e] setFrame:CGRectMake(xOrigin, 0, automaticWidth, height)];
+        xOrigin += automaticWidth;
+
+        if (_separatesColumns)
+        {
+            var emptyDivider = [self _columnDividerAtIndex:count + e];
+
+            [emptyDivider setFrame:CGRectMake(xOrigin, 0, CPBrowserColumnDividerWidth, height)];
+            [emptyDivider _setColumnIndex:CPNotFound];
+            xOrigin += CPBrowserColumnDividerWidth;
+        }
+    }
+
+    [self _removeEmptyColumnsFromIndex:emptyCount];
+    [self _removeColumnDividersFromIndex:_separatesColumns ? count + emptyCount : 0];
     [_contentView setFrameSize:CGSizeMake(xOrigin, height)];
     [_contentView updateTrackingAreas];
     [self setNeedsLayout];
+}
+
+/*
+    2026-12-07: CPBrowser had no automatic column resizing. As in AppKit, with
+    CPBrowserAutoColumnResizing the browser shows as many columns as fit at the minimum column
+    width, up to maxVisibleColumns and at least one, and gives them equal shares of its width
+    after the dividers. The widths follow the browser's width; the user cannot resize them.
+*/
+- (CPInteger)_automaticVisibleColumnCount
+{
+    var width = [self _visibleColumnAreaWidth],
+        separator = _separatesColumns ? CPBrowserColumnDividerWidth : 0.0,
+        fitting = FLOOR((width + separator) / (MAX(_minColumnWidth, 1.0) + separator));
+
+    if (_maxVisibleColumns > 0)
+        fitting = MIN(fitting, _maxVisibleColumns);
+
+    return MAX(1, fitting);
+}
+
+- (float)_automaticColumnWidth
+{
+    var count = [self _automaticVisibleColumnCount],
+        separator = _separatesColumns ? CPBrowserColumnDividerWidth : 0.0;
+
+    return FLOOR(([self _visibleColumnAreaWidth] - count * separator) / count);
+}
+
+- (float)_visibleColumnAreaWidth
+{
+    return CGRectGetWidth([[_horizontalScrollView contentView] bounds]);
+}
+
+- (CPView)_emptyColumnAtIndex:(int)anIndex
+{
+    var column = _emptyColumns[anIndex];
+
+    if (!column)
+    {
+        column = [[CPView alloc] initWithFrame:CGRectMakeZero()];
+        [_contentView addSubview:column positioned:CPWindowBelow relativeTo:nil];
+        _emptyColumns[anIndex] = column;
+    }
+
+    return column;
+}
+
+- (void)_removeEmptyColumnsFromIndex:(int)anIndex
+{
+    for (var i = anIndex, count = _emptyColumns.length; i < count; i++)
+        [_emptyColumns[i] removeFromSuperview];
+
+    _emptyColumns = _emptyColumns.slice(0, anIndex);
+}
+
+/*!
+    Returns the most columns the browser shows at once with automatic column resizing. The
+    default is 3.
+*/
+- (CPInteger)maxVisibleColumns
+{
+    return _maxVisibleColumns;
+}
+
+/*!
+    Sets the most columns the browser shows at once with automatic column resizing.
+*/
+- (void)setMaxVisibleColumns:(CPInteger)aCount
+{
+    if (aCount < 1 || _maxVisibleColumns === aCount)
+        return;
+
+    _maxVisibleColumns = aCount;
+    [self tile];
+}
+
+/*!
+    Returns the index of the first column the browser shows, wholly or in part.
+*/
+- (CPInteger)firstVisibleColumn
+{
+    var visibleRect = [_horizontalScrollView documentVisibleRect],
+        frames = [self _columnSlotFrames];
+
+    for (var i = 0, count = frames.length; i < count; i++)
+        if (CGRectIntersectsRect(frames[i], visibleRect))
+            return i;
+
+    return CPNotFound;
+}
+
+/*!
+    Returns the index of the last column the browser shows, wholly or in part. With automatic
+    resizing, it counts the empty columns after the last loaded one.
+*/
+- (CPInteger)lastVisibleColumn
+{
+    var visibleRect = [_horizontalScrollView documentVisibleRect],
+        frames = [self _columnSlotFrames];
+
+    for (var i = frames.length - 1; i >= 0; i--)
+        if (CGRectIntersectsRect(frames[i], visibleRect))
+            return i;
+
+    return CPNotFound;
+}
+
+/*!
+    Returns the number of columns the browser shows, wholly or in part.
+*/
+- (CPInteger)numberOfVisibleColumns
+{
+    var first = [self firstVisibleColumn];
+
+    return first === CPNotFound ? 0 : [self lastVisibleColumn] - first + 1;
+}
+
+/*
+    The frames of the loaded columns, then of the empty columns, in the content view.
+*/
+- (CPArray)_columnSlotFrames
+{
+    var frames = [];
+
+    for (var i = 0, count = _tableViews.length; i < count; i++)
+        frames.push([[_tableViews[i] enclosingScrollView] frame]);
+
+    for (var i = 0, count = _emptyColumns.length; i < count; i++)
+        frames.push([_emptyColumns[i] frame]);
+
+    return frames;
 }
 
 /*
@@ -611,6 +775,22 @@ CPBrowserUserColumnResizing = 2;
         [scrollView setBackgroundColor:[tableView backgroundColor]];
         [scrollView _setResizeControlImage:resizeImage];
     }
+
+    var columnBackground = _tableViews.length ? [_tableViews[0] backgroundColor] : nil;
+
+    for (var i = 0, count = _emptyColumns.length; i < count; i++)
+        [_emptyColumns[i] setBackgroundColor:columnBackground];
+}
+
+/*
+    With automatic column resizing the column widths follow the browser's width.
+*/
+- (void)setFrameSize:(CGSize)aSize
+{
+    [super setFrameSize:aSize];
+
+    if (_columnResizingType === CPBrowserAutoColumnResizing)
+        [self tile];
 }
 
 - (unsigned)rowAtPoint:(CGPoint)aPoint
@@ -998,6 +1178,9 @@ CPBrowserUserColumnResizing = 2;
         if ([aCoder containsValueForKey:@"CPBrowserColumnResizingTypeKey"])
             _columnResizingType = [aCoder decodeIntForKey:@"CPBrowserColumnResizingTypeKey"];
 
+        if ([aCoder containsValueForKey:@"CPBrowserMaxVisibleColumnsKey"])
+            _maxVisibleColumns = [aCoder decodeIntForKey:@"CPBrowserMaxVisibleColumnsKey"];
+
         [self setDelegate:[aCoder decodeObjectForKey:@"CPBrowserDelegateKey"]];
         [self setAutohidesScroller:[aCoder decodeBoolForKey:@"CPBrowserAutohidesScrollerKey"]];
     }
@@ -1024,6 +1207,7 @@ CPBrowserUserColumnResizing = 2;
     [aCoder encodeObject:_columnWidths forKey:@"CPBrowserColumnWidthsKey"];
     [aCoder encodeBool:_separatesColumns forKey:@"CPBrowserSeparatesColumnsKey"];
     [aCoder encodeInt:_columnResizingType forKey:@"CPBrowserColumnResizingTypeKey"];
+    [aCoder encodeInt:_maxVisibleColumns forKey:@"CPBrowserMaxVisibleColumnsKey"];
 }
 
 @end

@@ -181,6 +181,8 @@
 */
 - (void)testASeparatingBrowserDrawsADividerAfterEachColumn
 {
+    // The dividers of loaded columns; automatic resizing would add empty columns.
+    [browser setColumnResizingType:CPBrowserUserColumnResizing];
     [browser selectRow:0 inColumn:0];
     [browser selectRow:0 inColumn:1];
 
@@ -272,6 +274,8 @@
 */
 - (void)testAResizedColumnLeavesTheStripBesideItsTableViewFree
 {
+    [browser setColumnResizingType:CPBrowserUserColumnResizing];
+
     [self inScrollerStyle:CPScrollerStyleLegacy perform:function()
     {
         [browser setWidth:200.0 ofColumn:0];
@@ -307,12 +311,12 @@
 }
 
 /*
-    2026-12-07: CPBrowser had no columnResizingType. A browser made in code resizes its columns
-    by the user until automatic resizing exists; the type is archived.
+    2026-12-07: CPBrowser had no columnResizingType. As in AppKit, a browser made in code
+    resizes its columns automatically; the type is archived.
 */
-- (void)testTheColumnResizingTypeIsUserByDefaultAndSurvivesArchiving
+- (void)testTheColumnResizingTypeIsAutomaticByDefaultAndSurvivesArchiving
 {
-    [self assert:CPBrowserUserColumnResizing equals:[browser columnResizingType]];
+    [self assert:CPBrowserAutoColumnResizing equals:[browser columnResizingType]];
 
     [browser setColumnResizingType:CPBrowserNoColumnResizing];
 
@@ -328,6 +332,8 @@
 */
 - (void)testWithOverlayScrollersAColumnHasNoStripAndNoGrabber
 {
+    [browser setColumnResizingType:CPBrowserUserColumnResizing];
+
     [self inScrollerStyle:CPScrollerStyleOverlay perform:function()
     {
         [browser setWidth:200.0 ofColumn:0];
@@ -343,6 +349,8 @@
 
 - (void)testWithLegacyScrollersOnlyUserResizingShowsTheGrabber
 {
+    [browser setColumnResizingType:CPBrowserUserColumnResizing];
+
     [self inScrollerStyle:CPScrollerStyleLegacy perform:function()
     {
         var scrollView = [[browser tableViewInColumn:0] enclosingScrollView];
@@ -361,6 +369,8 @@
 */
 - (void)testTheDividerTakesTheMouseNearItWhenTheUserResizesColumns
 {
+    [browser setColumnResizingType:CPBrowserUserColumnResizing];
+
     var contentView = browser._contentView,
         divider = browser._columnDividers[0],
         nearPoint = [contentView convertPoint:CGPointMake(CGRectGetMaxX([divider frame]) + 2.0, 10.0) toView:[contentView superview]];
@@ -373,6 +383,8 @@
 
 - (void)testDraggingADividerResizesItsColumn
 {
+    [browser setColumnResizingType:CPBrowserUserColumnResizing];
+
     var divider = browser._columnDividers[0],
         width = [browser widthOfColumn:0],
         down = [CPEvent mouseEventWithType:CPLeftMouseDown location:CGPointMake(100.0, 10.0) modifierFlags:0 timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:0],
@@ -382,6 +394,62 @@
     [divider mouseDragged:drag];
 
     [self assert:width + 30.0 equals:[browser widthOfColumn:0]];
+}
+
+/*
+    2026-12-07: CPBrowser had no automatic column resizing. With CPBrowserAutoColumnResizing it
+    shows as many columns as fit at the minimum width, up to maxVisibleColumns, in equal shares
+    of its width, and fills the shares after the last loaded column with empty columns.
+*/
+- (void)testMaxVisibleColumnsIsThreeByDefaultAndSurvivesArchiving
+{
+    [self assert:3 equals:[browser maxVisibleColumns]];
+
+    [browser setMaxVisibleColumns:5];
+
+    var decoded = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:browser]];
+
+    [self assert:5 equals:[decoded maxVisibleColumns]];
+}
+
+- (void)testAutomaticResizingSharesTheWidthAmongTheVisibleColumns
+{
+    [browser setMinColumnWidth:80.0];
+    [browser setColumnResizingType:CPBrowserAutoColumnResizing];
+
+    var areaWidth = CGRectGetWidth([[browser._horizontalScrollView contentView] bounds]),
+        expected = FLOOR((areaWidth - 3 * 1.0) / 3);
+
+    [self assert:3 equals:[browser numberOfVisibleColumns] message:@"three columns, the default maximum"];
+    [self assert:expected equals:CGRectGetWidth([[[browser tableViewInColumn:0] enclosingScrollView] frame]) message:@"an equal share"];
+    [self assert:2 equals:browser._emptyColumns.length message:@"two empty columns after the one loaded column"];
+}
+
+- (void)testAutomaticResizingShowsFewerColumnsInANarrowBrowser
+{
+    [browser setMinColumnWidth:80.0];
+    [browser setColumnResizingType:CPBrowserAutoColumnResizing];
+    [browser setFrameSize:CGSizeMake(200.0, 300.0)];
+
+    [self assert:2 equals:[browser numberOfVisibleColumns] message:@"two columns of at least 80 points fit in 200"];
+}
+
+- (void)testOpeningColumnsTakesThePlaceOfEmptyColumns
+{
+    [browser setColumnResizingType:CPBrowserAutoColumnResizing];
+    [browser selectRow:0 inColumn:0];
+    [browser selectRow:0 inColumn:1];
+
+    [self assert:1 equals:browser._emptyColumns.length message:@"two loaded columns and one empty column"];
+}
+
+- (void)testUserResizingKeepsEachColumnsOwnWidth
+{
+    [browser setColumnResizingType:CPBrowserUserColumnResizing];
+    [browser setWidth:210.0 ofColumn:0];
+
+    [self assert:210.0 equals:CGRectGetWidth([[[browser tableViewInColumn:0] enclosingScrollView] frame])];
+    [self assert:0 equals:browser._emptyColumns.length message:@"no empty columns"];
 }
 
 @end
