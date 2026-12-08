@@ -40,6 +40,8 @@
 @import "_CPDisplayServer.j"
 
 @class _CPToolTip
+@class _CPCursorRectsOwner
+@class CPCursor
 @class CPWindow
 @class _CPMenuItemView
 @class CPPlatformWindow
@@ -299,6 +301,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     CPTheme             _explicitTheme;
 
     CPMutableArray      _trackingAreas          @accessors(getter=trackingAreas, copy);
+    _CPCursorRectsOwner _cursorRectsOwner;
 
     id                  _animator;
     CPDictionary        _animationsDictionary;
@@ -963,6 +966,12 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
         // Notify that view tracking areas should be updated
         // Cocoa doesn't notify on leaving a window
         [self _updateTrackingAreasForOwners:owners];
+
+        /*
+            2026-12-08: AppKit resets the cursor rectangles of a view that moves to a window, so
+            that -resetCursorRects can add them for the first time.
+        */
+        [_window invalidateCursorRectsForView:self];
     }
 
     var count = [_subviews count];
@@ -4281,6 +4290,178 @@ setBoundsOrigin:
 
 @end
 
+/*
+    2026-12-08: Cursor rectangles. AppKit's NSView keeps cursor rectangles: areas of the view
+    in which the window shows a given cursor. Cappuccino had none. They are built on tracking
+    areas, which already give cursor updates (CPTrackingCursorUpdate):
+    - Each cursor rectangle is a tracking area of the view, active in the key window only, as
+      in AppKit. One private owner per view (_CPCursorRectsOwner) sets the cursor of the area
+      that the pointer enters, and sets the arrow when the pointer leaves it, as AppKit does.
+      The window sends exits before cursor updates, so an area that the pointer enters in the
+      same move still sets its own cursor. The arrow matters in a window that cannot be
+      resized: there the window view sets no cursor outside the tracking areas.
+    - When the geometry of the view changes, the window asks the owner to update its tracking
+      areas; the owner then has the window reset the view's cursor rectangles, so that
+      -resetCursorRects computes them again for the new geometry, as AppKit does.
+    - AppKit marks cursor rectangles invalid and resets them before the next event. Here the
+      window resets them at once. -resetCursorRects discards the old rectangles first, so a
+      reset is safe to repeat; the only difference is that a view can be asked more than once
+      in one event.
+    Implications: a cursor rectangle counts among the view's -trackingAreas, and it is not
+    archived.
+*/
+@implementation _CPCursorRectsOwner : CPObject
+{
+    CPView  _view;
+}
+
+- (id)initWithView:(CPView)aView
+{
+    self = [super init];
+
+    if (self)
+        _view = aView;
+
+    return self;
+}
+
+/*
+    Sets the cursor of the cursor rectangle that the pointer entered, unless the window has
+    disabled its cursor rectangles.
+*/
+- (void)cursorUpdate:(CPEvent)anEvent
+{
+    var window = [_view window];
+
+    if (window && ![window areCursorRectsEnabled])
+        return;
+
+    [[[[anEvent trackingArea] userInfo] objectForKey:@"cursor"] set];
+}
+
+/*
+    Sets the arrow when the pointer leaves a cursor rectangle, unless the window has disabled
+    its cursor rectangles.
+*/
+- (void)mouseExited:(CPEvent)anEvent
+{
+    var window = [_view window];
+
+    if (window && ![window areCursorRectsEnabled])
+        return;
+
+    [[CPCursor arrowCursor] set];
+}
+
+/*
+    The geometry of the view changed: its cursor rectangles are computed again.
+*/
+- (void)updateTrackingAreas
+{
+    [[_view window] invalidateCursorRectsForView:_view];
+}
+
+@end
+
+@implementation CPView (CursorRects)
+
+/*!
+    Adds a cursor rectangle: the window shows aCursor while the pointer is in aRect. Call this
+    from -resetCursorRects, so that the rectangle is computed again when the view changes.
+    @param aRect the rectangle, in the coordinates of the receiver
+    @param aCursor the cursor
+*/
+- (void)addCursorRect:(CGRect)aRect cursor:(CPCursor)aCursor
+{
+    if (!aCursor)
+        return;
+
+    if (!_cursorRectsOwner)
+        _cursorRectsOwner = [[_CPCursorRectsOwner alloc] initWithView:self];
+
+    var trackingArea = [[CPTrackingArea alloc] initWithRect:aRect
+                                                    options:CPTrackingCursorUpdate | CPTrackingMouseEnteredAndExited | CPTrackingActiveInKeyWindow
+                                                      owner:_cursorRectsOwner
+                                                   userInfo:@{ @"cursor": aCursor }];
+
+    [self addTrackingArea:trackingArea];
+}
+
+/*!
+    Removes the cursor rectangle with the given rectangle and cursor.
+    @param aRect the rectangle, in the coordinates of the receiver
+    @param aCursor the cursor
+*/
+- (void)removeCursorRect:(CGRect)aRect cursor:(CPCursor)aCursor
+{
+    var cursorRects = [self _cursorRectTrackingAreas];
+
+    for (var i = 0, count = cursorRects.length; i < count; i++)
+    {
+        var trackingArea = cursorRects[i];
+
+        if (CGRectEqualToRect([trackingArea rect], aRect) && [[trackingArea userInfo] objectForKey:@"cursor"] === aCursor)
+        {
+            [self removeTrackingArea:trackingArea];
+            return;
+        }
+    }
+}
+
+/*!
+    Removes all the cursor rectangles of the receiver.
+*/
+- (void)discardCursorRects
+{
+    var cursorRects = [self _cursorRectTrackingAreas];
+
+    for (var i = 0, count = cursorRects.length; i < count; i++)
+        [self removeTrackingArea:cursorRects[i]];
+}
+
+/*!
+    Adds the cursor rectangles of the receiver. CPView does nothing. A view with cursor
+    rectangles overrides this method and calls -addCursorRect:cursor:. The window calls it when
+    the view moves to a window, when the view's geometry changes, when the window becomes key
+    and from -invalidateCursorRectsForView:, after it has discarded the old rectangles.
+*/
+- (void)resetCursorRects
+{
+}
+
+/*
+    Returns the tracking areas of the receiver that are cursor rectangles.
+*/
+- (CPArray)_cursorRectTrackingAreas
+{
+    var cursorRects = [];
+
+    if (!_cursorRectsOwner)
+        return cursorRects;
+
+    for (var i = 0, count = _trackingAreas.length; i < count; i++)
+        if ([_trackingAreas[i] owner] === _cursorRectsOwner)
+            cursorRects.push(_trackingAreas[i]);
+
+    return cursorRects;
+}
+
+/*
+    Returns the tracking areas of the receiver that are not cursor rectangles.
+*/
+- (CPArray)_trackingAreasWithoutCursorRects
+{
+    var trackingAreas = [];
+
+    for (var i = 0, count = _trackingAreas.length; i < count; i++)
+        if (!_cursorRectsOwner || [_trackingAreas[i] owner] !== _cursorRectsOwner)
+            trackingAreas.push(_trackingAreas[i]);
+
+    return trackingAreas;
+}
+
+@end
+
 var CPViewAutoresizingMaskKey       = @"CPViewAutoresizingMask",
     CPViewAutoresizesSubviewsKey    = @"CPViewAutoresizesSubviews",
     CPViewBackgroundColorKey        = @"CPViewBackgroundColor",
@@ -4516,7 +4697,12 @@ var CPViewAutoresizingMaskKey       = @"CPViewAutoresizingMask",
     [aCoder encodeSize:[self _hierarchyScaleSize] forKey:CPViewSizeScaleKey];
     [aCoder encodeBool:_isScaled forKey:CPViewIsScaledKey];
     [aCoder encodeObject:_appearance forKey:CPViewAppearanceKey];
-    [aCoder encodeObject:_trackingAreas forKey:CPViewTrackingAreasKey];
+    /*
+        2026-12-08: Cursor rectangles are not archived. They are tracking areas with a private
+        owner that cannot be archived, and AppKit rebuilds them with -resetCursorRects when the
+        view is back in a window.
+    */
+    [aCoder encodeObject:[self _trackingAreasWithoutCursorRects] forKey:CPViewTrackingAreasKey];
 }
 
 /*

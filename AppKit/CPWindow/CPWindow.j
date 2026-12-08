@@ -233,6 +233,7 @@ var CPWindowActionMessageKeys = [
     CPArray                             _queuedEvents;
     CPArray                             _trackingAreaViews;
     id                                  _activeCursorTrackingArea;
+    BOOL                                _cursorRectsDisabled;
     CPArray                             _queuedTrackingEvents;
     CPView                              _leftMouseDownView;
     CPView                              _rightMouseDownView;
@@ -2386,6 +2387,12 @@ CPTexturedBackgroundWindowMask
         view's tree holds the content view, so it reaches every view in the window.
     */
     [_windowView _notifyWindowDidBecomeKey];
+
+    /*
+        2026-12-08: AppKit resets the cursor rectangles of a window when it becomes key, the only
+        state in which they act.
+    */
+    [self resetCursorRects];
 
     [[CPNotificationCenter defaultCenter]
         postNotificationName:CPWindowDidBecomeKeyNotification
@@ -5330,6 +5337,92 @@ var interpolate = function(fromValue, toValue, progress)
 @end
 
 // MARK: -
+
+/*
+    Cursor rectangles; see the cursor rectangle methods of CPView.
+*/
+@implementation CPWindow (CursorRects)
+
+/*!
+    Resets the cursor rectangles of aView: it discards them and sends -resetCursorRects to the
+    view, which adds them again. A view that is not in the receiver is ignored.
+*/
+- (void)invalidateCursorRectsForView:(CPView)aView
+{
+    if (!aView || [aView window] !== self)
+        return;
+
+    [aView discardCursorRects];
+    [aView resetCursorRects];
+}
+
+/*!
+    Resets the cursor rectangles of every view in the receiver.
+*/
+- (void)resetCursorRects
+{
+    [self _resetCursorRectsOfView:_windowView];
+}
+
+/*!
+    Removes the cursor rectangles of every view in the receiver.
+*/
+- (void)discardCursorRects
+{
+    [self _discardCursorRectsOfView:_windowView];
+}
+
+/*!
+    Stops the cursor rectangles of the receiver from setting the cursor.
+*/
+- (void)disableCursorRects
+{
+    _cursorRectsDisabled = YES;
+}
+
+/*!
+    Lets the cursor rectangles of the receiver set the cursor again.
+*/
+- (void)enableCursorRects
+{
+    _cursorRectsDisabled = NO;
+}
+
+/*!
+    Returns YES unless -disableCursorRects stopped the cursor rectangles of the receiver.
+*/
+- (BOOL)areCursorRectsEnabled
+{
+    return !_cursorRectsDisabled;
+}
+
+- (void)_resetCursorRectsOfView:(CPView)aView
+{
+    if (!aView)
+        return;
+
+    [self invalidateCursorRectsForView:aView];
+
+    var subviews = [aView subviews];
+
+    for (var i = 0, count = subviews.length; i < count; i++)
+        [self _resetCursorRectsOfView:subviews[i]];
+}
+
+- (void)_discardCursorRectsOfView:(CPView)aView
+{
+    if (!aView)
+        return;
+
+    [aView discardCursorRects];
+
+    var subviews = [aView subviews];
+
+    for (var i = 0, count = subviews.length; i < count; i++)
+        [self _discardCursorRectsOfView:subviews[i]];
+}
+
+@end
 
 @implementation CPWindow (CSSTheming)
 

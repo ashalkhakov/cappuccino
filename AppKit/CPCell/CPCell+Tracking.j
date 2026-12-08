@@ -21,6 +21,7 @@
  */
 
 @import "CPCellCore.j"
+@import "CPCursor.j"
 @import "CPEvent.j"
 
 @global CPApp
@@ -303,14 +304,32 @@ var CPCellTrackingEventMask = CPLeftMouseDraggedMask | CPLeftMouseUpMask | CPPer
     }];
 }
 
-/*
-    2026-12-08: Apple documents that this method sets the I-beam cursor over
-    an enabled, selectable text cell. Cappuccino has no cursor rectangles
-    (-[CPView addCursorRect:cursor:]); cursors change through tracking
-    areas. The method does nothing until CPView has cursor rectangles.
+/*!
+    Adds a cursor rectangle that shows the I-beam cursor over the visible
+    part of the cell in aView, if the cell is an enabled text cell that is
+    selectable or editable. A view calls this from its -resetCursorRects.
+    @param cellFrame the frame of the cell in the coordinates of aView
+    @param aView the view that shows the cell
 */
 - (void)resetCursorRect:(CGRect)cellFrame inView:(CPView)aView
 {
+    if ([self type] !== CPTextCellType || ![self isEnabled] || !([self isSelectable] || [self isEditable]))
+        return;
+
+    /*
+        2026-12-08: AppKit documents that cursor rectangles are not clipped
+        by superviews, and that the caller must confine each rectangle to
+        the visible rectangle of the view. The cell is that caller, so it
+        adds only the visible part of its frame, and nothing when no part is
+        visible. Otherwise the I-beam would show over what lies outside the
+        visible part, for example in a clip view.
+    */
+    var visibleFrame = CGRectIntersection(cellFrame, [aView visibleRect]);
+
+    if (CGRectIsEmpty(visibleFrame))
+        return;
+
+    [aView addCursorRect:visibleFrame cursor:[CPCursor IBeamCursor]];
 }
 
 // MARK: - Tracking session
