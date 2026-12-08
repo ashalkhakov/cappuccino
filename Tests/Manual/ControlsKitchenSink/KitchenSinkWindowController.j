@@ -40,13 +40,22 @@
 
 @import "KitchenSinkTabViewController.j"
 @import "KitchenSinkToolbarController.j"
-@import "ControlsTabViewController.j"
+@import "ButtonsTabViewController.j"
+@import "TextFieldsTabViewController.j"
+@import "SlidersAndIndicatorsTabViewController.j"
+@import "ColorWellsTabViewController.j"
 @import "SegmentedTabViewController.j"
 @import "SizesTabViewController.j"
 @import "DataRulesTabViewController.j"
 @import "OutlineTabViewController.j"
 @import "BrowserTabViewController.j"
 @import "DatesTabViewController.j"
+
+/*
+    The size of a new window. It fits the tab row with room for more tabs, and the tallest tab.
+    A window with a saved frame keeps its saved size.
+*/
+KitchenSinkDefaultWindowSize = CGSizeMake(1060.0, 680.0);
 
 var KitchenSinkSelectedTabKey           = @"KitchenSinkSelectedTab",
     KitchenSinkWindowStateKey           = @"KitchenSinkWindowState",
@@ -130,7 +139,10 @@ var KitchenSinkSelectedTabKey           = @"KitchenSinkSelectedTab",
     [_tabView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
 
     _tabControllers = [
-        [[ControlsTabViewController alloc] init],
+        [[ButtonsTabViewController alloc] init],
+        [[TextFieldsTabViewController alloc] init],
+        [[SlidersAndIndicatorsTabViewController alloc] init],
+        [[ColorWellsTabViewController alloc] init],
         [[SegmentedTabViewController alloc] init],
         [[SizesTabViewController alloc] init],
         [[DataRulesTabViewController alloc] init],
@@ -188,7 +200,7 @@ var KitchenSinkSelectedTabKey           = @"KitchenSinkSelectedTab",
 - (void)_recreateWindowForHUD:(BOOL)isHUD
 {
     var oldWindow = [self window],
-        frame = oldWindow ? [oldWindow frame] : CGRectMake(50.0, 50.0, 680.0, 540.0),
+        frame = oldWindow ? [oldWindow frame] : CGRectMake(50.0, 50.0, KitchenSinkDefaultWindowSize.width, KitchenSinkDefaultWindowSize.height),
         wasVisible = oldWindow ? [oldWindow isVisible] : YES,
         styleMask = [self _styleMaskForHUD:isHUD],
         newWindow = [[CPWindow alloc] initWithContentRect:frame styleMask:styleMask];

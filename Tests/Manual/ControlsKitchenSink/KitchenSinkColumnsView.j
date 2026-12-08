@@ -29,7 +29,8 @@
 /*
     A view that holds two columns side by side. It gives each column half of the width left by
     the three margins, so the columns keep equal widths at any window width. Each column keeps
-    its top edge and its height.
+    its top edge and its height. A view with a left column only gives it the whole width
+    inside the two outer margins.
 
     Autoresizing masks only approximate an equal split, because a view shares a change of width
     among its flexible margins and its width in proportion to their sizes.
@@ -48,14 +49,25 @@
     _margin = aMargin;
 
     [self addSubview:_leftColumn];
-    [self addSubview:_rightColumn];
+
+    if (_rightColumn)
+        [self addSubview:_rightColumn];
+
     [self resizeSubviewsWithOldSize:[self frameSize]];
 }
 
 - (void)resizeSubviewsWithOldSize:(CGSize)anOldSize
 {
-    if (!_leftColumn || !_rightColumn)
+    if (!_leftColumn)
         return;
+
+    if (!_rightColumn)
+    {
+        var singleFrame = [_leftColumn frame];
+
+        [_leftColumn setFrame:CGRectMake(_margin, CGRectGetMinY(singleFrame), CGRectGetWidth([self bounds]) - 2.0 * _margin, CGRectGetHeight(singleFrame))];
+        return;
+    }
 
     var columnWidth = FLOOR((CGRectGetWidth([self bounds]) - 3.0 * _margin) / 2.0),
         leftFrame = [_leftColumn frame],

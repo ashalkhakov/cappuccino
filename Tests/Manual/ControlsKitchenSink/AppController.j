@@ -87,7 +87,7 @@ var KitchenSinkWindowAutosaveName = @"KitchenSinkWindow",
     var isPrimary = [_windowControllers indexOfObjectPassingTest:function(aController) { return [aController windowFrameAutosaveName] === KitchenSinkWindowAutosaveName; }] === CPNotFound,
         state = isPrimary ? [KitchenSinkWindowController savedState] : nil,
         offset = (_windowCounter % 6) * 28.0,
-        rect = CGRectMake(50.0 + offset, 50.0 + offset, 680.0, 540.0),
+        rect = CGRectMake(50.0 + offset, 50.0 + offset, KitchenSinkDefaultWindowSize.width, KitchenSinkDefaultWindowSize.height),
         wc = [[KitchenSinkWindowController alloc] initWithContentRect:rect
                                                                isHUD:state ? !![state objectForKey:@"isHUD"] : NO
                                                              enabled:state ? !![state objectForKey:@"areControlsEnabled"] : YES];
