@@ -22,80 +22,274 @@
 
 @import "CPCell.j"
 
-/*
-    2026-12-08: Skeleton. Each method of the canonical NSActionCell API is
-    declared and does nothing. Implementation follows.
-*/
-
 /*!
     @ingroup appkit
     @class CPActionCell
 
     A cell that displays text or an image, supplies the target and action
-    that its control uses, and tracks the mouse: it highlights its area
-    and sends its action to its target as the cursor moves.
+    that its control uses, and tracks the pointer: it highlights its area
+    and sends its action to its target as the pointer moves.
 
     The control view of an action cell is the view in which the cell was
-    last drawn. It is not a fixed owner.
+    last drawn or tracked. It is not a fixed owner: one cell can be drawn in
+    more than one view.
+
+    While the cell is in a control view, a change to its value or to an
+    attribute that changes its look sends -updateCell: to the view, and a
+    read of its value first sends -validateEditing to the view, so that
+    text the user is editing is taken in. Each message is sent only if the
+    view responds to it.
 */
 @implementation CPActionCell : CPCell
 {
+    id          _target;
+    SEL         _action;
+    CPInteger   _tag;
+    CPView      _controlView;
 }
 
-// MARK: - Target and action
+/*
+    Sets the values that each initializer shares.
+*/
+- (void)_initCellDefaults
+{
+    [super _initCellDefaults];
 
+    _target = nil;
+    _action = nil;
+    _tag = 0;
+    _controlView = nil;
+}
+
+// MARK: - Target, action and tag
+
+/*!
+    Returns the object that receives the action of the cell.
+*/
 - (id)target
 {
-    return nil;
+    return _target;
 }
 
+/*!
+    Sets the object that receives the action of the cell. nil sends the
+    action along the responder chain.
+*/
 - (void)setTarget:(id)aTarget
 {
+    _target = aTarget;
 }
 
+/*!
+    Returns the action of the cell.
+*/
 - (SEL)action
 {
-    return nil;
+    return _action;
 }
 
+/*!
+    Sets the action of the cell. nil stops the cell from sending an action.
+*/
 - (void)setAction:(SEL)anAction
 {
+    _action = anAction;
 }
 
+/*!
+    Returns the tag of the cell. The default is 0.
+*/
 - (CPInteger)tag
 {
-    return 0;
+    return _tag;
 }
 
+/*!
+    Sets the tag of the cell.
+*/
 - (void)setTag:(CPInteger)aTag
 {
+    _tag = aTag;
 }
 
 // MARK: - Control view
 
+/*!
+    Returns the view in which the cell was last drawn or tracked.
+*/
 - (CPView)controlView
 {
-    return nil;
+    return _controlView;
 }
 
+/*!
+    Sets the view in which the cell is drawn or tracked.
+*/
 - (void)setControlView:(CPView)aView
 {
+    _controlView = aView;
+}
+
+/*
+    Tells the control view that the cell changed.
+*/
+- (void)_updateControlView
+{
+    if (_controlView && [_controlView respondsToSelector:@selector(updateCell:)])
+        [_controlView updateCell:self];
+}
+
+/*
+    Asks the control view to take in text that the user is editing.
+*/
+- (void)_validateControlViewEditing
+{
+    if (_controlView && [_controlView respondsToSelector:@selector(validateEditing)])
+        [_controlView validateEditing];
+}
+
+// MARK: - Value
+
+- (id)objectValue
+{
+    [self _validateControlViewEditing];
+    return [super objectValue];
+}
+
+- (void)setObjectValue:(id)anObject
+{
+    [super setObjectValue:anObject];
+    [self _updateControlView];
+}
+
+- (CPString)stringValue
+{
+    [self _validateControlViewEditing];
+    return [super stringValue];
+}
+
+- (void)setStringValue:(CPString)aString
+{
+    [super setStringValue:aString];
+    [self _updateControlView];
+}
+
+- (CPAttributedString)attributedStringValue
+{
+    [self _validateControlViewEditing];
+    return [super attributedStringValue];
+}
+
+- (void)setAttributedStringValue:(CPAttributedString)anAttributedString
+{
+    [super setAttributedStringValue:anAttributedString];
+    [self _updateControlView];
+}
+
+- (double)doubleValue
+{
+    [self _validateControlViewEditing];
+    return [super doubleValue];
+}
+
+- (float)floatValue
+{
+    [self _validateControlViewEditing];
+    return [super floatValue];
+}
+
+- (CPInteger)integerValue
+{
+    [self _validateControlViewEditing];
+    return [super integerValue];
+}
+
+- (int)intValue
+{
+    [self _validateControlViewEditing];
+    return [super intValue];
+}
+
+// MARK: - Attributes that change the look of the cell
+
+- (void)setEnabled:(BOOL)shouldBeEnabled
+{
+    [super setEnabled:shouldBeEnabled];
+    [self _updateControlView];
+}
+
+- (void)setBordered:(BOOL)shouldBeBordered
+{
+    [super setBordered:shouldBeBordered];
+    [self _updateControlView];
+}
+
+- (void)setBezeled:(BOOL)shouldBeBezeled
+{
+    [super setBezeled:shouldBeBezeled];
+    [self _updateControlView];
+}
+
+- (void)setAlignment:(CPTextAlignment)anAlignment
+{
+    [super setAlignment:anAlignment];
+    [self _updateControlView];
+}
+
+- (void)setFont:(CPFont)aFont
+{
+    [super setFont:aFont];
+    [self _updateControlView];
+}
+
+- (void)setImage:(CPImage)anImage
+{
+    [super setImage:anImage];
+    [self _updateControlView];
 }
 
 @end
 
-// MARK: - Coding
+var CPActionCellTargetKey       = @"CPActionCellTargetKey",
+    CPActionCellActionKey       = @"CPActionCellActionKey",
+    CPActionCellTagKey          = @"CPActionCellTagKey",
+    CPActionCellControlViewKey  = @"CPActionCellControlViewKey";
 
 @implementation CPActionCell (CPCoding)
 
+/*
+    The target and the control view are archived as conditional objects:
+    they are kept only if another object in the archive refers to them.
+*/
 - (id)initWithCoder:(CPCoder)aCoder
 {
-    return [super initWithCoder:aCoder];
+    self = [super initWithCoder:aCoder];
+
+    if (self)
+    {
+        _target = [aCoder decodeObjectForKey:CPActionCellTargetKey];
+        _action = [aCoder decodeObjectForKey:CPActionCellActionKey];
+        _tag = [aCoder containsValueForKey:CPActionCellTagKey] ? [aCoder decodeIntForKey:CPActionCellTagKey] : 0;
+        _controlView = [aCoder decodeObjectForKey:CPActionCellControlViewKey];
+    }
+
+    return self;
 }
 
 - (void)encodeWithCoder:(CPCoder)aCoder
 {
     [super encodeWithCoder:aCoder];
+
+    if (_target)
+        [aCoder encodeConditionalObject:_target forKey:CPActionCellTargetKey];
+
+    if (_action)
+        [aCoder encodeObject:_action forKey:CPActionCellActionKey];
+
+    [aCoder encodeInt:_tag forKey:CPActionCellTagKey];
+
+    if (_controlView)
+        [aCoder encodeConditionalObject:_controlView forKey:CPActionCellControlViewKey];
 }
 
 @end

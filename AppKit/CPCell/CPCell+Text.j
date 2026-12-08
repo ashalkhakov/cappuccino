@@ -24,109 +24,209 @@
 
 @class CPFont
 
+/*
+    Cappuccino does not define CPUserInterfaceLayoutDirection (left to
+    right 0, right to left 1). Integers stand in for it.
+*/
+
 @implementation CPCell (Text)
 
+// MARK: - Alignment and font
+
+/*!
+    Returns the alignment of the text of the cell. The default is
+    CPNaturalTextAlignment.
+*/
 - (CPTextAlignment)alignment
 {
-    return CPNaturalTextAlignment;
+    return _alignment;
 }
 
+/*!
+    Sets the alignment of the text of the cell.
+*/
 - (void)setAlignment:(CPTextAlignment)anAlignment
 {
+    _alignment = anAlignment;
 }
 
+/*!
+    Returns the font of the cell, or nil if the cell is not a text cell.
+*/
 - (CPFont)font
 {
-    return nil;
+    return _type === CPTextCellType ? _font : nil;
 }
 
+/*!
+    Sets the font of the cell, and makes the cell a text cell if it is not
+    one.
+*/
 - (void)setFont:(CPFont)aFont
 {
+    if (_type !== CPTextCellType)
+        [self setType:CPTextCellType];
+
+    _font = aFont;
 }
 
+// MARK: - Line breaks and wrapping
+
+/*!
+    Returns the line break mode of the text of the cell. The default is
+    CPLineBreakByWordWrapping.
+*/
 - (CPLineBreakMode)lineBreakMode
 {
-    return CPLineBreakByWordWrapping;
+    return _lineBreakMode;
 }
 
+/*!
+    Sets the line break mode of the text of the cell.
+*/
 - (void)setLineBreakMode:(CPLineBreakMode)aMode
 {
+    _lineBreakMode = aMode;
 }
 
+/*!
+    Returns YES if the line break mode wraps by word or by character.
+*/
 - (BOOL)wraps
 {
-    return YES;
+    return _lineBreakMode === CPLineBreakByWordWrapping || _lineBreakMode === CPLineBreakByCharWrapping;
 }
 
+/*!
+    Sets whether the cell wraps its text. YES sets the line break mode to
+    CPLineBreakByWordWrapping and makes the cell not scrollable. NO sets a
+    wrapping line break mode to CPLineBreakByClipping.
+*/
 - (void)setWraps:(BOOL)shouldWrap
 {
+    if (shouldWrap)
+    {
+        _lineBreakMode = CPLineBreakByWordWrapping;
+        _isScrollable = NO;
+    }
+    else if ([self wraps])
+        _lineBreakMode = CPLineBreakByClipping;
 }
 
+/*!
+    Returns YES if the cell truncates the last visible line of text that
+    does not fit, and adds an ellipsis. It has an effect only with a
+    wrapping line break mode.
+*/
 - (BOOL)truncatesLastVisibleLine
 {
-    return NO;
+    return _truncatesLastVisibleLine;
 }
 
+/*!
+    Sets whether the cell truncates the last visible line of text that does
+    not fit.
+*/
 - (void)setTruncatesLastVisibleLine:(BOOL)shouldTruncate
 {
+    _truncatesLastVisibleLine = !!shouldTruncate;
 }
 
+/*!
+    Returns YES if the cell lays out and draws its text on one line.
+*/
 - (BOOL)usesSingleLineMode
 {
-    return NO;
+    return _usesSingleLineMode;
 }
 
+/*!
+    Sets whether the cell lays out and draws its text on one line. A cell in
+    single line mode ignores -wraps and treats a wrapping line break mode as
+    CPLineBreakByClipping.
+*/
 - (void)setUsesSingleLineMode:(BOOL)shouldUseSingleLineMode
 {
+    _usesSingleLineMode = !!shouldUseSingleLineMode;
 }
 
+// MARK: - Direction
+
+/*!
+    Returns the base writing direction of the text of the cell. The default
+    is CPWritingDirectionNatural.
+*/
 - (CPWritingDirection)baseWritingDirection
 {
-    return CPWritingDirectionNatural;
+    return _baseWritingDirection;
 }
 
+/*!
+    Sets the base writing direction of the text of the cell.
+*/
 - (void)setBaseWritingDirection:(CPWritingDirection)aDirection
 {
+    _baseWritingDirection = aDirection;
 }
 
-/*
-    2026-12-08: Cappuccino does not define CPUserInterfaceLayoutDirection
-    (left to right 0, right to left 1). Integers stand in for it.
+/*!
+    Returns the layout direction of the components of the cell: 0 for left
+    to right, 1 for right to left.
 */
 - (CPInteger)userInterfaceLayoutDirection
 {
-    return 0;
+    return _userInterfaceLayoutDirection;
 }
 
+/*!
+    Sets the layout direction of the components of the cell.
+*/
 - (void)setUserInterfaceLayoutDirection:(CPInteger)aDirection
 {
+    _userInterfaceLayoutDirection = aDirection;
 }
 
+// MARK: - Rich text
+
+/*!
+    Returns YES if the user can change the font and other attributes of the
+    text of the cell.
+*/
 - (BOOL)allowsEditingTextAttributes
 {
-    return NO;
+    return _allowsEditingTextAttributes;
 }
 
+/*!
+    Sets whether the user can change the attributes of the text of the
+    cell. NO also stops the cell from importing graphics.
+*/
 - (void)setAllowsEditingTextAttributes:(BOOL)shouldAllow
 {
+    _allowsEditingTextAttributes = !!shouldAllow;
+
+    if (!_allowsEditingTextAttributes)
+        _importsGraphics = NO;
 }
 
+/*!
+    Returns YES if the cell can import images into its text.
+*/
 - (BOOL)importsGraphics
 {
-    return NO;
+    return _importsGraphics;
 }
 
+/*!
+    Sets whether the cell can import images into its text. YES also lets
+    the user change the attributes of the text.
+*/
 - (void)setImportsGraphics:(BOOL)shouldImport
 {
-}
+    _importsGraphics = !!shouldImport;
 
-- (BOOL)allowsUndo
-{
-    return NO;
-}
-
-- (void)setAllowsUndo:(BOOL)shouldAllowUndo
-{
+    if (_importsGraphics)
+        _allowsEditingTextAttributes = YES;
 }
 
 @end

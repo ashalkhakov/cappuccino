@@ -23,24 +23,19 @@
 @import <Foundation/CPObject.j>
 
 @import "CPControl.j"
+@import "CPFont.j"
 
 @class CPImage
+@class CPMenu
 
 /*
-    2026-12-08: Skeleton. Each method of the canonical NSCell API is
-    declared and does nothing. A getter returns the AppKit default for a
-    new text cell. Implementation follows.
-
     The constants that NSCell.h declares and that Cappuccino already has
     stay where they are for now: the control states, CPCellImagePosition,
     CPImageScaling, CPControlSize and CPLineBreakMode in CPControl.j; the
     cell style masks in CPButton.j.
 
-    Not declared: the API that Apple marks deprecated (entryType,
-    setEntryType:, isEntryAcceptable:, setFloatingPointFormat:left:right:,
-    mnemonic, mnemonicLocation, setMnemonicLocation:, setTitleWithMnemonic:,
-    controlTint, setControlTint:, mouseDownFlags). Accessibility is not
-    declared.
+    Not declared: controlTint, which Apple marks deprecated, and
+    accessibility.
 */
 
 @typedef CPControlStateValue
@@ -84,6 +79,13 @@ CPBackgroundStyleEmphasized = 1;
 CPBackgroundStyleRaised     = 2;
 CPBackgroundStyleLowered    = 3;
 
+CPBadComparisonException = @"CPBadComparisonException";
+
+/*
+    The title that a cell gets when -setType: converts it to a text cell.
+*/
+var CPCellDefaultTitle = @"Cell";
+
 /*!
     @ingroup appkit
     @class CPCell
@@ -92,73 +94,300 @@ CPBackgroundStyleLowered    = 3;
     of a view of its own. A cell is not a view: it has no DOM element and
     no place in the view hierarchy. It draws only into the view that it
     is given.
+
+    A cell is a text cell, an image cell or a null cell (see -type). Many
+    accessors depend on the type: -font is nil unless the cell is a text
+    cell, -image is nil unless it is an image cell, and the numeric value
+    accessors return 0 unless it is a text cell.
 */
 @implementation CPCell : CPObject
 {
+    CPCellType          _type;
+
+    // Value
+    id                  _objectValue;
+    id                  _contents;
+    BOOL                _hasValidObjectValue;
+    CPFormatter         _formatter;
+    id                  _representedObject;
+
+    // State
+    CPControlStateValue _state;
+    BOOL                _allowsMixedState;
+
+    // Target and action
+    int                 _sendActionMask;
+    BOOL                _sendsActionOnEndEditing;
+    unsigned            _mouseDownFlags;
+
+    // Attributes
+    BOOL                _isEnabled;
+    BOOL                _isEditable;
+    BOOL                _isSelectable;
+    BOOL                _wasSelectableBeforeEditable;
+    BOOL                _isScrollable;
+    BOOL                _isBordered;
+    BOOL                _isBezeled;
+    BOOL                _isHighlighted;
+    BOOL                _allowsUndo;
+    CPImage             _image;
+    CPControlSize       _controlSize;
+    CPBackgroundStyle   _backgroundStyle;
+    CPString            _identifier;
+
+    // Text attributes
+    CPTextAlignment     _alignment;
+    CPFont              _font;
+    CPLineBreakMode     _lineBreakMode;
+    BOOL                _truncatesLastVisibleLine;
+    BOOL                _usesSingleLineMode;
+    CPWritingDirection  _baseWritingDirection;
+    CPInteger           _userInterfaceLayoutDirection;
+    BOOL                _allowsEditingTextAttributes;
+    BOOL                _importsGraphics;
+
+    // Menu, keyboard and focus
+    CPMenu              _menu;
+    BOOL                _refusesFirstResponder;
+    BOOL                _showsFirstResponder;
+    CPInteger           _focusRingType;
 }
 
 // MARK: - Initializing a cell
 
+/*!
+    Initializes a null cell: a cell that is neither a text cell nor an
+    image cell.
+*/
 - (id)init
 {
-    return [self initTextCell:@""];
+    self = [super init];
+
+    if (self)
+        [self _initCellDefaults];
+
+    return self;
 }
 
+/*!
+    Initializes a text cell with the system font and the string.
+    @param aString the initial string value
+*/
 - (id)initTextCell:(CPString)aString
 {
-    return [super init];
+    self = [super init];
+
+    if (self)
+    {
+        [self _initCellDefaults];
+
+        _type = CPTextCellType;
+        _font = [CPFont systemFontOfSize:[CPFont systemFontSize]];
+        _objectValue = aString;
+        _contents = aString;
+    }
+
+    return self;
 }
 
+/*!
+    Initializes an image cell with the image.
+    @param anImage the image; if nil, no image is set
+*/
 - (id)initImageCell:(CPImage)anImage
 {
-    return [super init];
+    self = [super init];
+
+    if (self)
+    {
+        [self _initCellDefaults];
+
+        _type = CPImageCellType;
+        _image = anImage;
+    }
+
+    return self;
+}
+
+/*
+    Sets the values that each initializer shares. The runtime gives each
+    instance variable null; these are the AppKit defaults.
+*/
+- (void)_initCellDefaults
+{
+    _type = CPNullCellType;
+
+    _objectValue = nil;
+    _contents = nil;
+    _hasValidObjectValue = YES;
+    _formatter = nil;
+    _representedObject = nil;
+
+    _state = CPOffState;
+    _allowsMixedState = NO;
+
+    _sendActionMask = CPLeftMouseUpMask;
+    _sendsActionOnEndEditing = NO;
+    _mouseDownFlags = 0;
+
+    _isEnabled = YES;
+    _isEditable = NO;
+    _isSelectable = NO;
+    _wasSelectableBeforeEditable = NO;
+    _isScrollable = NO;
+    _isBordered = NO;
+    _isBezeled = NO;
+    _isHighlighted = NO;
+    _allowsUndo = NO;
+    _image = nil;
+    _controlSize = CPRegularControlSize;
+    _backgroundStyle = CPBackgroundStyleNormal;
+    _identifier = nil;
+
+    _alignment = CPNaturalTextAlignment;
+    _font = nil;
+    _lineBreakMode = CPLineBreakByWordWrapping;
+    _truncatesLastVisibleLine = NO;
+    _usesSingleLineMode = NO;
+    _baseWritingDirection = CPWritingDirectionNatural;
+    _userInterfaceLayoutDirection = 0;
+    _allowsEditingTextAttributes = NO;
+    _importsGraphics = NO;
+
+    _menu = [[self class] defaultMenu];
+    _refusesFirstResponder = NO;
+    _showsFirstResponder = NO;
+    _focusRingType = [[self class] defaultFocusRingType];
 }
 
 // MARK: - Type and state
 
+/*!
+    Returns the type of the cell: CPNullCellType, CPTextCellType or
+    CPImageCellType.
+*/
 - (CPCellType)type
 {
-    return CPTextCellType;
+    return _type;
 }
 
+/*!
+    Sets the type of the cell. A cell that becomes a text cell gets a
+    default title and the system font at the default size. A cell does not
+    become an image cell here: it becomes one when it is given an image
+    that is not nil.
+*/
 - (void)setType:(CPCellType)aType
 {
+    if (aType === _type)
+        return;
+
+    switch (aType)
+    {
+        case CPTextCellType:
+            _type = CPTextCellType;
+            _objectValue = CPCellDefaultTitle;
+            _contents = CPCellDefaultTitle;
+            _hasValidObjectValue = YES;
+            _font = [CPFont systemFontOfSize:[CPFont systemFontSize]];
+            break;
+
+        case CPNullCellType:
+            _type = CPNullCellType;
+            break;
+
+        case CPImageCellType:
+            break;
+    }
 }
 
+/*!
+    Returns the state of the cell: CPOnState, CPOffState or CPMixedState.
+*/
 - (CPControlStateValue)state
 {
-    return CPOffState;
+    return _state;
 }
 
+/*!
+    Sets the state of the cell. A cell with two states treats 0 as
+    CPOffState and any other value as CPOnState. A cell with three states
+    treats 0 as CPOffState, a negative value as CPMixedState and a positive
+    value as CPOnState.
+*/
 - (void)setState:(CPControlStateValue)aState
 {
+    if (_allowsMixedState)
+        _state = aState < 0 ? CPMixedState : (aState > 0 ? CPOnState : CPOffState);
+    else
+        _state = aState ? CPOnState : CPOffState;
 }
 
+/*!
+    Returns YES if the cell has three states (on, off and mixed), NO if it
+    has two.
+*/
 - (BOOL)allowsMixedState
 {
-    return NO;
+    return _allowsMixedState;
 }
 
+/*!
+    Sets whether the cell has three states. A cell in the mixed state that
+    loses the mixed state goes to CPOnState.
+*/
 - (void)setAllowsMixedState:(BOOL)shouldAllowMixedState
 {
+    _allowsMixedState = !!shouldAllowMixedState;
+    [self setState:_state];
 }
 
+/*!
+    Returns the state that follows the current state. A cell with three
+    states cycles on, off, mixed. A cell with two states toggles.
+*/
 - (CPControlStateValue)nextState
 {
-    return CPOnState;
+    if (_allowsMixedState)
+    {
+        switch (_state)
+        {
+            case CPOnState:
+                return CPOffState;
+
+            case CPOffState:
+                return CPMixedState;
+
+            default:
+                return CPOnState;
+        }
+    }
+
+    return _state === CPOffState ? CPOnState : CPOffState;
 }
 
+/*!
+    Sets the state of the cell to its next state.
+*/
 - (void)setNextState
 {
+    [self setState:[self nextState]];
 }
 
 // MARK: - Control view
 
+/*!
+    Returns the view associated with the cell. CPCell returns nil;
+    CPActionCell returns the view in which the cell was last drawn.
+*/
 - (CPView)controlView
 {
     return nil;
 }
 
+/*!
+    CPCell does nothing; CPActionCell stores the view.
+*/
 - (void)setControlView:(CPView)aView
 {
 }

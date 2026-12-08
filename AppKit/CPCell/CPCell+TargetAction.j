@@ -20,68 +20,178 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+@import <Foundation/CPTimer.j>
+
 @import "CPCellCore.j"
+
+@global CPApp
 
 @implementation CPCell (TargetAction)
 
+// MARK: - Target, action and tag
+
 /*
-    2026-12-08: In AppKit, NSCell has no target, action or tag of its
-    own. Its setters raise CPInternalInconsistencyException; CPActionCell
-    implements them.
+    CPCell has no target, action or tag of its own. The getters return the
+    AppKit defaults and the setters raise CPInternalInconsistencyException.
+    CPActionCell implements all three.
 */
 
+/*!
+    Returns the target of the cell. CPCell returns nil.
+*/
 - (id)target
 {
     return nil;
 }
 
+/*!
+    CPCell raises CPInternalInconsistencyException.
+*/
 - (void)setTarget:(id)aTarget
 {
+    [CPException raise:CPInternalInconsistencyException reason:@"-[CPCell setTarget:]: a CPCell has no target; use a CPActionCell"];
 }
 
+/*!
+    Returns the action of the cell. CPCell returns nil.
+*/
 - (SEL)action
 {
     return nil;
 }
 
+/*!
+    CPCell raises CPInternalInconsistencyException.
+*/
 - (void)setAction:(SEL)anAction
 {
+    [CPException raise:CPInternalInconsistencyException reason:@"-[CPCell setAction:]: a CPCell has no action; use a CPActionCell"];
 }
 
+/*!
+    Returns the tag of the cell. CPCell returns -1.
+*/
 - (CPInteger)tag
 {
     return -1;
 }
 
+/*!
+    CPCell raises CPInternalInconsistencyException.
+*/
 - (void)setTag:(CPInteger)aTag
 {
+    [CPException raise:CPInternalInconsistencyException reason:@"-[CPCell setTag:]: a CPCell has no tag; use a CPActionCell"];
 }
 
+// MARK: - Sending the action
+
+/*!
+    Sets the events on which the cell sends its action while it tracks the
+    pointer. Only CPLeftMouseDownMask, CPLeftMouseUpMask,
+    CPLeftMouseDraggedMask and CPPeriodicMask have an effect. The default
+    is CPLeftMouseUpMask.
+    @return the previous mask
+*/
 - (CPInteger)sendActionOn:(CPInteger)aMask
 {
-    return 0;
+    var previousMask = _sendActionMask;
+
+    _sendActionMask = aMask;
+
+    return previousMask;
 }
 
+/*!
+    Returns YES if the cell sends its action continuously while it tracks
+    the pointer.
+*/
 - (BOOL)isContinuous
 {
-    return NO;
+    return (_sendActionMask & CPPeriodicMask) !== 0;
 }
 
+/*!
+    Sets whether the cell sends its action continuously while it tracks the
+    pointer. CPCell sets or clears CPPeriodicMask; a subclass that sends its
+    action as the pointer is dragged overrides this to use
+    CPLeftMouseDraggedMask.
+*/
 - (void)setContinuous:(BOOL)shouldBeContinuous
 {
+    if (shouldBeContinuous)
+        _sendActionMask |= CPPeriodicMask;
+    else
+        _sendActionMask &= ~CPPeriodicMask;
 }
 
+/*!
+    Returns YES if the control of the cell sends its action when editing of
+    the cell ends.
+*/
 - (BOOL)sendsActionOnEndEditing
 {
-    return NO;
+    return _sendsActionOnEndEditing;
 }
 
+/*!
+    Sets whether the control of the cell sends its action when editing of
+    the cell ends.
+*/
 - (void)setSendsActionOnEndEditing:(BOOL)shouldSend
 {
+    _sendsActionOnEndEditing = !!shouldSend;
 }
 
-- (void)performClick:(id)sender
+/*!
+    Simulates a click on the cell. A disabled cell does nothing. The cell
+    highlights in its control view, goes to its next state and sends its
+    action to its target. The sender is the control view if there is one,
+    otherwise anObject. Raises CPInternalInconsistencyException if the
+    action cannot be sent.
+    @param anObject the sender to use if the cell has no control view
+*/
+- (void)performClick:(id)anObject
 {
+    if (![self isEnabled])
+        return;
+
+    var controlView = [self controlView],
+        action = [self action];
+
+    if (controlView)
+        [self highlight:YES withFrame:[controlView bounds] inView:controlView];
+
+    try
+    {
+        [self setNextState];
+
+        if (action)
+        {
+            var target = [self target],
+                sent = NO;
+
+            if (controlView && [controlView respondsToSelector:@selector(sendAction:to:)])
+                sent = [controlView sendAction:action to:target];
+            else
+                sent = [CPApp sendAction:action to:target from:(controlView || anObject)];
+
+            if (!sent)
+                [CPException raise:CPInternalInconsistencyException reason:@"-[CPCell performClick:]: the action " + CPStringFromSelector(action) + " could not be sent"];
+        }
+    }
+    finally
+    {
+        if (controlView)
+        {
+            var cell = self;
+
+            [CPTimer scheduledTimerWithTimeInterval:0.1 callback:function()
+            {
+                [cell highlight:NO withFrame:[controlView bounds] inView:controlView];
+            } repeats:NO];
+        }
+    }
 }
 
 @end

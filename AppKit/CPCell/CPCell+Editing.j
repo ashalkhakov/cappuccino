@@ -24,12 +24,20 @@
 
 @class CPText
 
+/*
+    2026-12-08: -setUpFieldEditorAttributes:,
+    -editWithFrame:inView:editor:delegate:event:,
+    -selectWithFrame:inView:editor:delegate:start:length: and -endEditing:
+    are not implemented yet. Cappuccino has no field editor: CPWindow has no
+    fieldEditor:forObject:, and CPTextField edits through its own DOM input
+    element.
+*/
+
 @implementation CPCell (Editing)
 
-/*
-    2026-12-08: Cappuccino has no field editor. CPWindow has no
-    fieldEditor:forObject:, and CPTextField edits through its own DOM
-    input element.
+/*!
+    Returns a field editor of the cell's own for editing in the view.
+    CPCell returns nil, so the window supplies the field editor.
 */
 - (CPText)fieldEditorForView:(CPView)aView
 {
@@ -53,6 +61,10 @@
 {
 }
 
+/*!
+    Returns YES if the field editor posts text change notifications while
+    the user edits marked text. CPCell returns NO.
+*/
 - (BOOL)wantsNotificationForMarkedText
 {
     return NO;

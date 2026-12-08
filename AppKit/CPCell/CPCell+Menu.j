@@ -26,23 +26,38 @@
 
 @implementation CPCell (Menu)
 
+/*!
+    Returns the menu that a new cell of the class gets. CPCell returns nil.
+*/
 + (CPMenu)defaultMenu
 {
     return nil;
 }
 
+/*!
+    Returns the contextual menu of the cell.
+*/
 - (CPMenu)menu
 {
-    return nil;
+    return _menu;
 }
 
+/*!
+    Sets the contextual menu of the cell.
+*/
 - (void)setMenu:(CPMenu)aMenu
 {
+    _menu = aMenu;
 }
 
+/*!
+    Returns the menu for an event in the cell. CPCell returns -menu.
+    Subclasses can return a menu that depends on the event and on the area
+    of the cell where it occurs.
+*/
 - (CPMenu)menuForEvent:(CPEvent)anEvent inRect:(CGRect)cellFrame ofView:(CPView)aView
 {
-    return nil;
+    return [self menu];
 }
 
 @end

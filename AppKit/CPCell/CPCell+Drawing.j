@@ -22,6 +22,14 @@
 
 @import "CPCellCore.j"
 
+/*
+    2026-12-08: -drawWithFrame:inView:, -drawInteriorWithFrame:inView: and
+    -draggingImageComponentsWithFrame:inView: are not implemented yet. The
+    cell draws into the view that it is given and owns no elements; the
+    medium of the drawing is not decided. Cappuccino has no
+    CPDraggingImageComponent class.
+*/
+
 @implementation CPCell (Drawing)
 
 - (void)drawWithFrame:(CGRect)aFrame inView:(CPView)aView
@@ -32,26 +40,54 @@
 {
 }
 
+/*!
+    Draws the cell in an expansion frame. CPCell calls
+    -drawWithFrame:inView:.
+    @param aFrame the frame in which to draw
+    @param aView the view in which to draw; it can differ from the view in
+    which the cell usually appears
+*/
 - (void)drawWithExpansionFrame:(CGRect)aFrame inView:(CPView)aView
 {
+    [self drawWithFrame:aFrame inView:aView];
 }
 
+/*!
+    Sets whether the cell is highlighted and asks the view to redraw the
+    frame of the cell. A disabled cell cannot be highlighted.
+    @param shouldHighlight YES to highlight the cell, NO to remove the
+    highlight
+*/
 - (void)highlight:(BOOL)shouldHighlight withFrame:(CGRect)aFrame inView:(CPView)aView
 {
+    shouldHighlight = !!shouldHighlight;
+
+    if (shouldHighlight && ![self isEnabled])
+        return;
+
+    if (shouldHighlight === [self isHighlighted])
+        return;
+
+    [self setHighlighted:shouldHighlight];
+    [aView setNeedsDisplayInRect:aFrame];
 }
 
+/*!
+    Returns the colour of the selection highlight of the cell. CPCell
+    returns +[CPColor selectedControlColor].
+*/
 - (CPColor)highlightColorWithFrame:(CGRect)aFrame inView:(CPView)aView
 {
-    return nil;
+    return [CPColor selectedControlColor];
 }
 
+/*!
+    Recalculates the geometry of the cell. CPCell does nothing.
+*/
 - (void)calcDrawInfo:(CGRect)aRect
 {
 }
 
-/*
-    2026-12-08: Cappuccino has no CPDraggingImageComponent class.
-*/
 - (CPArray)draggingImageComponentsWithFrame:(CGRect)aFrame inView:(CPView)aView
 {
     return [];

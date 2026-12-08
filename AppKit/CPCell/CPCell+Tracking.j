@@ -22,44 +22,81 @@
 
 @import "CPCellCore.j"
 
+/*
+    2026-12-08: -trackMouse:inRect:ofView:untilMouseUp:,
+    -hitTestForEvent:inRect:ofView: and -resetCursorRect:inView: are not
+    implemented yet. In AppKit, -trackMouse:inRect:ofView:untilMouseUp:
+    runs a modal event loop until the primary button is released or the
+    pointer leaves the cell, then
+    returns. A browser cannot block for events. Cappuccino gets each next
+    event through
+    -[CPApplication setTarget:selector:forNextEventMatchingMask:untilDate:inMode:dequeue:].
+*/
+
 @implementation CPCell (Tracking)
 
+/*!
+    Returns YES if the cell tracks the pointer until the primary button is
+    released, NO if tracking stops when the pointer leaves the cell. CPCell returns NO.
+*/
 + (BOOL)prefersTrackingUntilMouseUp
 {
     return NO;
 }
 
-/*
-    2026-12-08: In AppKit this method runs a modal event loop until the
-    mouse goes up or leaves the cell, then returns. A browser cannot
-    block for events. Cappuccino gets each next event through
-    -[CPApplication setTarget:selector:forNextEventMatchingMask:untilDate:inMode:dequeue:].
-*/
 - (BOOL)trackMouse:(CPEvent)anEvent inRect:(CGRect)cellFrame ofView:(CPView)aView untilMouseUp:(BOOL)untilMouseUp
 {
     return NO;
 }
 
+/*!
+    Starts tracking the pointer in the cell.
+    @return YES if the cell sends its action continuously or as the pointer
+    is dragged
+*/
 - (BOOL)startTrackingAt:(CGPoint)startPoint inView:(CPView)aView
 {
-    return NO;
+    return (_sendActionMask & (CPPeriodicMask | CPLeftMouseDraggedMask)) !== 0;
 }
 
+/*!
+    Returns YES if tracking continues.
+    @return YES if the cell sends its action continuously or as the pointer
+    is dragged
+*/
 - (BOOL)continueTracking:(CGPoint)lastPoint at:(CGPoint)currentPoint inView:(CPView)aView
 {
-    return NO;
+    return (_sendActionMask & (CPPeriodicMask | CPLeftMouseDraggedMask)) !== 0;
 }
 
+/*!
+    Stops tracking the pointer in the cell. CPCell does nothing.
+*/
 - (void)stopTracking:(CGPoint)lastPoint at:(CGPoint)stopPoint inView:(CPView)aView mouseIsUp:(BOOL)mouseIsUp
 {
 }
 
-/*
-    2026-12-08: AppKit returns the two values through pointers.
-    Cappuccino passes references made with @ref().
+/*!
+    Returns the modifier flags of the last primary-button press that the
+    cell tracked, or 0.
+*/
+- (unsigned)mouseDownFlags
+{
+    return _mouseDownFlags;
+}
+
+/*!
+    Returns the delay before the first periodic action and the interval
+    between periodic actions, in seconds. CPCell returns 0.2 and 0.025.
+    AppKit returns the values through pointers; Cappuccino takes references
+    made with @ref().
+    @param delayRef a reference that receives the delay
+    @param intervalRef a reference that receives the interval
 */
 - (void)getPeriodicDelay:(Function)delayRef interval:(Function)intervalRef
 {
+    @deref(delayRef) = 0.2;
+    @deref(intervalRef) = 0.025;
 }
 
 - (CPCellHitResult)hitTestForEvent:(CPEvent)anEvent inRect:(CGRect)cellFrame ofView:(CPView)aView

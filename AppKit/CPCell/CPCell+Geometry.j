@@ -22,6 +22,11 @@
 
 @import "CPCellCore.j"
 
+/*
+    2026-12-08: The size and rectangle methods are not implemented yet.
+    They depend on the drawing medium, which is not decided.
+*/
+
 @implementation CPCell (Geometry)
 
 - (CGSize)cellSize
@@ -49,6 +54,11 @@
     return CGRectMakeZero();
 }
 
+/*!
+    Returns the frame in which the full contents of the cell show when the
+    frame of the cell is too small. CPCell returns an empty rectangle, so no
+    expansion tool tip shows.
+*/
 - (CGRect)expansionFrameWithFrame:(CGRect)aFrame inView:(CPView)aView
 {
     return CGRectMakeZero();
