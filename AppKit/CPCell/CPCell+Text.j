@@ -25,8 +25,10 @@
 @class CPFont
 
 /*
-    Cappuccino does not define CPUserInterfaceLayoutDirection (left to
-    right 0, right to left 1). Integers stand in for it.
+    2026-12-08: Cappuccino does not define CPUserInterfaceLayoutDirection
+    (left to right 0, right to left 1). Integers stand in for it. Reason:
+    the type belongs to the view and application classes, not to CPCell;
+    it is added there, and the integers keep the same values.
 */
 
 @implementation CPCell (Text)
@@ -109,6 +111,11 @@
         _lineBreakMode = CPLineBreakByWordWrapping;
         _isScrollable = NO;
     }
+    /*
+        2026-12-08: Apple documents only the YES case. NO keeps a truncating
+        line break mode, because truncation does not wrap; it changes only a
+        wrapping mode, to clipping, as GNUstep does.
+    */
     else if ([self wraps])
         _lineBreakMode = CPLineBreakByClipping;
 }
@@ -225,6 +232,12 @@
 {
     _importsGraphics = !!shouldImport;
 
+    /*
+        2026-12-08: Apple documents that a cell that cannot edit text
+        attributes cannot import graphics. The reverse follows: a cell that
+        imports graphics must allow attribute editing. GNUstep does the
+        same.
+    */
     if (_importsGraphics)
         _allowsEditingTextAttributes = YES;
 }

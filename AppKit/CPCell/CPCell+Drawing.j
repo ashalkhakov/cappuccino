@@ -68,6 +68,11 @@
     if (shouldHighlight === [self isHighlighted])
         return;
 
+    /*
+        2026-12-08: Apple documents that this method redraws the cell. The
+        drawing medium is not decided yet, so the cell asks the view to
+        redraw its frame, which works with any medium.
+    */
     [self setHighlighted:shouldHighlight];
     [aView setNeedsDisplayInRect:aFrame];
 }

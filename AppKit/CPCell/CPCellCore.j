@@ -29,13 +29,15 @@
 @class CPMenu
 
 /*
-    The constants that NSCell.h declares and that Cappuccino already has
-    stay where they are for now: the control states, CPCellImagePosition,
-    CPImageScaling, CPControlSize and CPLineBreakMode in CPControl.j; the
-    cell style masks in CPButton.j.
+    2026-12-08: The constants that NSCell.h declares and that Cappuccino
+    already has stay where they are for now: the control states,
+    CPCellImagePosition, CPImageScaling, CPControlSize and CPLineBreakMode
+    in CPControl.j; the cell style masks in CPButton.j. Reason: this step
+    only adds classes and changes no existing file. The constants move to
+    CPCell when CPControl starts to use CPCell.
 
     Not declared: controlTint, which Apple marks deprecated, and
-    accessibility.
+    accessibility, which needs a design of its own.
 */
 
 @typedef CPControlStateValue
@@ -83,6 +85,8 @@ CPBadComparisonException = @"CPBadComparisonException";
 
 /*
     The title that a cell gets when -setType: converts it to a text cell.
+    2026-12-08: Apple documents "a default title" but not its text. "Cell"
+    is not verified against AppKit; GNUstep uses "title".
 */
 var CPCellDefaultTitle = @"Cell";
 
@@ -104,23 +108,27 @@ var CPCellDefaultTitle = @"Cell";
 {
     CPCellType          _type;
 
-    // Value
+    /* Value */
     id                  _objectValue;
     id                  _contents;
     BOOL                _hasValidObjectValue;
     CPFormatter         _formatter;
     id                  _representedObject;
 
-    // State
+    /* State */
     CPControlStateValue _state;
     BOOL                _allowsMixedState;
 
-    // Target and action
+    /* Target and action */
     int                 _sendActionMask;
     BOOL                _sendsActionOnEndEditing;
     unsigned            _mouseDownFlags;
 
-    // Attributes
+    /* Tracking */
+    JSObject            _trackingSession;
+    BOOL                _hasPendingTrackingEvent;
+
+    /* Attributes */
     BOOL                _isEnabled;
     BOOL                _isEditable;
     BOOL                _isSelectable;
@@ -135,7 +143,7 @@ var CPCellDefaultTitle = @"Cell";
     CPBackgroundStyle   _backgroundStyle;
     CPString            _identifier;
 
-    // Text attributes
+    /* Text attributes */
     CPTextAlignment     _alignment;
     CPFont              _font;
     CPLineBreakMode     _lineBreakMode;
@@ -146,7 +154,7 @@ var CPCellDefaultTitle = @"Cell";
     BOOL                _allowsEditingTextAttributes;
     BOOL                _importsGraphics;
 
-    // Menu, keyboard and focus
+    /* Menu, keyboard and focus */
     CPMenu              _menu;
     BOOL                _refusesFirstResponder;
     BOOL                _showsFirstResponder;
@@ -158,6 +166,13 @@ var CPCellDefaultTitle = @"Cell";
 /*!
     Initializes a null cell: a cell that is neither a text cell nor an
     image cell.
+*/
+/*
+    2026-12-08: Apple lists -init, -initTextCell:, -initImageCell: and
+    -initWithCoder: as four designated initializers, so -init does not call
+    -initTextCell:. Apple documents the null cell type as the default for a
+    cell that is not a text or image cell (-hitTestForEvent:inRect:ofView:).
+    Not verified against AppKit; GNUstep's -init makes a text cell.
 */
 - (id)init
 {
@@ -230,6 +245,9 @@ var CPCellDefaultTitle = @"Cell";
     _sendsActionOnEndEditing = NO;
     _mouseDownFlags = 0;
 
+    _trackingSession = nil;
+    _hasPendingTrackingEvent = NO;
+
     _isEnabled = YES;
     _isEditable = NO;
     _isSelectable = NO;
@@ -238,6 +256,10 @@ var CPCellDefaultTitle = @"Cell";
     _isBordered = NO;
     _isBezeled = NO;
     _isHighlighted = NO;
+    /*
+        2026-12-08: Apple documents no default for allowsUndo. Subclasses
+        that edit text, such as a text field cell, set it to YES.
+    */
     _allowsUndo = NO;
     _image = nil;
     _controlSize = CPRegularControlSize;
@@ -246,6 +268,11 @@ var CPCellDefaultTitle = @"Cell";
 
     _alignment = CPNaturalTextAlignment;
     _font = nil;
+    /*
+        2026-12-08: Apple documents no default line break mode for NSCell.
+        GNUstep uses word wrapping; not verified against AppKit. It agrees
+        with -isScrollable: a cell that does not scroll wraps.
+    */
     _lineBreakMode = CPLineBreakByWordWrapping;
     _truncatesLastVisibleLine = NO;
     _usesSingleLineMode = NO;
@@ -379,6 +406,12 @@ var CPCellDefaultTitle = @"Cell";
 /*!
     Returns the view associated with the cell. CPCell returns nil;
     CPActionCell returns the view in which the cell was last drawn.
+*/
+/*
+    2026-12-08: AppKit documents that NSCell returns nil and does nothing
+    in the setter, and that NSActionCell keeps the view in which it was
+    last drawn. A plain cell has no target or action, so it needs no
+    control view.
 */
 - (CPView)controlView
 {

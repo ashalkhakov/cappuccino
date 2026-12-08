@@ -57,6 +57,10 @@
             return _allowsMixedState ? 1 : 0;
     }
 
+    /*
+        2026-12-08: Apple documents the other attributes for NSButton and
+        NSButtonCell. A button cell overrides this method to answer them.
+    */
     return 0;
 }
 
@@ -184,6 +188,13 @@
 {
     _isScrollable = !!shouldBeScrollable;
 
+    /*
+        2026-12-08: Apple documents that a cell that wraps is not
+        scrollable, so a scrollable cell stops wrapping. NO keeps the line
+        break mode, as GNUstep does: Apple says a cell that is not
+        scrollable wraps, but a forced wrap would remove a truncating mode
+        that the cell was given.
+    */
     if (_isScrollable)
         [self setWraps:NO];
 }

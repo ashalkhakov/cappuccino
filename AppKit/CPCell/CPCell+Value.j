@@ -214,6 +214,13 @@ function _CPCellNumber(n)
     [paragraphStyle setBaseWritingDirection:_baseWritingDirection];
 
     [attributes setObject:paragraphStyle forKey:CPParagraphStyleAttributeName];
+    /*
+        2026-12-08: Apple documents that the attributes include the font,
+        the alignment and whether the cell is enabled. The text colour
+        shows whether it is enabled, as Apple's text of a disabled cell is
+        grey. The line break mode and writing direction complete the
+        paragraph style, so the string draws as the cell does.
+    */
     [attributes setObject:(_isEnabled ? [CPColor controlTextColor] : [CPColor disabledControlTextColor]) forKey:CPForegroundColorAttributeName];
 
     var font = [self font];
@@ -232,6 +239,10 @@ function _CPCellNumber(n)
 */
 - (double)doubleValue
 {
+    /*
+        2026-12-08: Apple documents that the numeric values are 0 if the
+        cell is not a text cell, even when its object value is a number.
+    */
     if (_type !== CPTextCellType)
         return 0.0;
 
@@ -277,6 +288,10 @@ function _CPCellNumber(n)
 */
 - (CPInteger)integerValue
 {
+    /*
+        2026-12-08: Apple documents that the numeric values are 0 if the
+        cell is not a text cell, even when its object value is a number.
+    */
     if (_type !== CPTextCellType)
         return 0;
 

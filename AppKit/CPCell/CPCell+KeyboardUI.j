@@ -23,8 +23,10 @@
 @import "CPCellCore.j"
 
 /*
-    Cappuccino does not define CPFocusRingType (default 0, none 1,
-    exterior 2). Integers stand in for it.
+    2026-12-08: Cappuccino does not define CPFocusRingType (default 0,
+    none 1, exterior 2). Integers stand in for it. Reason: the type belongs
+    to CPView, not to CPCell; it is added there, and the integers keep the
+    same values.
 */
 
 @implementation CPCell (KeyboardUI)

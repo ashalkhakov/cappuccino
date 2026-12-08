@@ -13,7 +13,7 @@
 
 - (void)setUp
 {
-    // This will init the global var CPApp which are used internally in the AppKit
+    /* Sets the global CPApp, which AppKit uses. */
     [[CPApplication alloc] init];
 }
 

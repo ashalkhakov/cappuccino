@@ -159,6 +159,12 @@
     var controlView = [self controlView],
         action = [self action];
 
+    /*
+        2026-12-08: Apple documents only that the cell sends its action. The
+        highlight and the change to the next state make the click visible
+        and give a check box or radio cell its new state before the target
+        reads it, as a real click does; GNUstep does the same.
+    */
     if (controlView)
         [self highlight:YES withFrame:[controlView bounds] inView:controlView];
 
@@ -166,24 +172,18 @@
     {
         [self setNextState];
 
-        if (action)
-        {
-            var target = [self target],
-                sent = NO;
-
-            if (controlView && [controlView respondsToSelector:@selector(sendAction:to:)])
-                sent = [controlView sendAction:action to:target];
-            else
-                sent = [CPApp sendAction:action to:target from:(controlView || anObject)];
-
-            if (!sent)
-                [CPException raise:CPInternalInconsistencyException reason:@"-[CPCell performClick:]: the action " + CPStringFromSelector(action) + " could not be sent"];
-        }
+        if (action && ![self _sendActionFromView:controlView sender:anObject])
+            [CPException raise:CPInternalInconsistencyException reason:@"-[CPCell performClick:]: the action " + CPStringFromSelector(action) + " could not be sent"];
     }
     finally
     {
         if (controlView)
         {
+            /*
+                2026-12-08: The highlight goes after 0.1 seconds, the delay
+                that -[CPControl performClick:] uses. A browser shows no
+                change that is undone in the same turn of the event loop.
+            */
             var cell = self;
 
             [CPTimer scheduledTimerWithTimeInterval:0.1 callback:function()
@@ -192,6 +192,33 @@
             } repeats:NO];
         }
     }
+}
+
+/*
+    Sends the action of the cell to its target. A control view that
+    implements -sendAction:to: sends it; otherwise CPApp sends it, from the
+    view if there is one, or from aSender.
+    Returns YES if the action was sent, NO if the cell has no action or no
+    object received it.
+*/
+- (BOOL)_sendActionFromView:(CPView)aView sender:(id)aSender
+{
+    var action = [self action];
+
+    if (!action)
+        return NO;
+
+    /*
+        2026-12-08: AppKit cells send their action through the control,
+        with -[NSControl sendAction:to:]. CPControl's version also updates
+        the value binding, so the control's own method is used when the
+        view has one.
+    */
+
+    if (aView && [aView respondsToSelector:@selector(sendAction:to:)])
+        return [aView sendAction:action to:[self target]];
+
+    return [CPApp sendAction:action to:[self target] from:(aView || aSender)];
 }
 
 @end

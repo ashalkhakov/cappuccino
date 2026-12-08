@@ -132,6 +132,14 @@
 
 /*
     Tells the control view that the cell changed.
+
+    2026-12-08: Earlier AppKit documentation states that NSActionCell sends
+    -updateCell: to its control view after a change to its value or to an
+    attribute that changes its look, and -validateEditing before a read of
+    its value. GNUstep does the same. Current documentation omits these
+    overrides. The messages are sent only if
+    the view responds, because CPControl does not implement them until it
+    migrates to cells.
 */
 - (void)_updateControlView
 {

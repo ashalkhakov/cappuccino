@@ -28,7 +28,7 @@
     Returns a copy of the cell. Like AppKit's cell copy, it copies each
     instance variable of each class, so a subclass is copied without an
     override of its own. The copy shares the objects that the original
-    refers to, and has no represented object.
+    refers to, has no represented object and is not tracking.
 */
 - (id)copy
 {
@@ -52,6 +52,8 @@
     }
 
     copy._representedObject = nil;
+    copy._trackingSession = nil;
+    copy._hasPendingTrackingEvent = NO;
 
     return copy;
 }
@@ -62,7 +64,13 @@
     Each archived instance variable of CPCell: its key, its name and how it
     is coded. An object that is nil is not encoded. On decoding, a missing
     key leaves the default of -_initCellDefaults. The represented object and
-    the modifier flags of the last press are not archived.
+    the modifier flags of the last press and the tracking state are not
+    archived.
+
+    2026-12-08: Reasons. The represented object is an arbitrary object that
+    can be impossible to archive, and Apple drops it from a copy too. The
+    flags and the tracking state describe one gesture, not the cell. The
+    table keeps the keys of encoding and decoding in step.
 */
 var CPCellCodedIvars = [
         ["CPCellTypeKey",                           "_type",                            "int"],
