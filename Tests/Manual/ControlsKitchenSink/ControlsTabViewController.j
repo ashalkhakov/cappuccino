@@ -142,6 +142,7 @@
 
     var tokenField = [[CPTokenField alloc] initWithFrame:CGRectMake(innerX, currentY, controlWidth, fieldHeight)];
     [tokenField setObjectValue:["Token", "Field"]];
+    [tokenField setEditable:YES];
     [tokenField setToolTip:@"CPTokenField tokenizes inputs separated by commas."];
     [tokenField setAutoresizingMask:CPViewWidthSizable];
     [leftContent addSubview:tokenField];
