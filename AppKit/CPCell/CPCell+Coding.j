@@ -28,8 +28,8 @@
     Returns a copy of the cell. Like AppKit's cell copy, it copies each
     instance variable of each class, so a subclass is copied without an
     override of its own. The copy shares the objects that the original
-    refers to, has no represented object, is not tracking and is in no
-    drawing call. It keeps only the values set on the original: an unset
+    refers to, has no represented object, is not tracking or editing and
+    is in no drawing call. It keeps only the values set on the original: an unset
     font, alignment or line break mode stays unset, so the copy reads the
     theme of its own view.
 */
@@ -58,6 +58,8 @@
     copy._trackingSession = nil;
     copy._hasPendingTrackingEvent = NO;
     copy._activeView = nil;
+    copy._fieldEditor = nil;
+    copy._editingView = nil;
 
     return copy;
 }
@@ -69,8 +71,8 @@
     is coded. An object, or an optional integer, that is nil is not
     encoded: nil means not set, so that the theme value applies. On decoding, a missing
     key leaves the default of -_initCellDefaults. The represented object and
-    the modifier flags of the last press and the tracking state are not
-    archived.
+    the modifier flags of the last press, the tracking state and the
+    editing state are not archived.
 
     2026-12-08: Reasons. The represented object is an arbitrary object that
     can be impossible to archive, and Apple drops it from a copy too. The

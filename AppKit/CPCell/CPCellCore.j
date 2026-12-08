@@ -162,6 +162,10 @@ var CPCellDefaultTitle = @"Cell";
 
     /* The view of the current drawing, tracking or hit-testing call */
     CPView              _activeView;
+
+    /* Editing: the field editor and the view in which it edits */
+    CPText              _fieldEditor;
+    CPView              _editingView;
 }
 
 // MARK: - Initializing a cell
@@ -291,6 +295,8 @@ var CPCellDefaultTitle = @"Cell";
     _focusRingType = [[self class] defaultFocusRingType];
 
     _activeView = nil;
+    _fieldEditor = nil;
+    _editingView = nil;
 }
 
 // MARK: - Type and state

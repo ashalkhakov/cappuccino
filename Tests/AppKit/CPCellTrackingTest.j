@@ -8,6 +8,10 @@
 
 @import <AppKit/AppKit.j>
 
+@class _CPCellTrackingTestCell
+@class _CPCellTrackingTestView
+@class _CPCellTrackingTestTarget
+
 @implementation CPCellTrackingTest : OJTestCase
 {
     _CPCellTrackingTestCell     cell;

@@ -9,6 +9,8 @@
 
 @import <AppKit/AppKit.j>
 
+@class _CPCellDrawingTestView
+
 @implementation CPCellDrawingTest : OJTestCase
 {
     _CPCellDrawingTestView  view;

@@ -376,7 +376,13 @@ function _CPCellCSSTextAlign(anAlignment)
     {
         var type = [cell type];
 
-        if (type === CPTextCellType)
+        /*
+            2026-12-08: While a field editor edits the text, the editor
+            draws it over the title rectangle. The cell hides its own title
+            in that view, where it would show through an editor without a
+            background. Other views that draw the cell still show it.
+        */
+        if (type === CPTextCellType && ![cell _isEditingTextInView:aView])
             [cell _drawTitleWithFrame:[cell titleRectForBounds:aFrame] inView:aView];
         else
             _CPCellHideElement([aView _cellDrawingElement:@"title" forCell:cell]);
