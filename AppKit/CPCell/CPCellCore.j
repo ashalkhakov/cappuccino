@@ -159,6 +159,9 @@ var CPCellDefaultTitle = @"Cell";
     BOOL                _refusesFirstResponder;
     BOOL                _showsFirstResponder;
     CPInteger           _focusRingType;
+
+    /* The view of the current drawing, tracking or hit-testing call */
+    CPView              _activeView;
 }
 
 // MARK: - Initializing a cell
@@ -197,7 +200,6 @@ var CPCellDefaultTitle = @"Cell";
         [self _initCellDefaults];
 
         _type = CPTextCellType;
-        _font = [CPFont systemFontOfSize:[CPFont systemFontSize]];
         _objectValue = aString;
         _contents = aString;
     }
@@ -266,14 +268,16 @@ var CPCellDefaultTitle = @"Cell";
     _backgroundStyle = CPBackgroundStyleNormal;
     _identifier = nil;
 
-    _alignment = CPNaturalTextAlignment;
-    _font = nil;
     /*
-        2026-12-08: Apple documents no default line break mode for NSCell.
-        GNUstep uses word wrapping; not verified against AppKit. It agrees
-        with -isScrollable: a cell that does not scroll wraps.
+        2026-12-08: nil means "not set". The font, the alignment and the
+        line break mode then come from the theme of the view, and failing
+        that from the AppKit default (decided 2026-12-08: a value set on the
+        cell wins, then the theme value, then the default). A stored default
+        would hide the theme value.
     */
-    _lineBreakMode = CPLineBreakByWordWrapping;
+    _alignment = nil;
+    _font = nil;
+    _lineBreakMode = nil;
     _truncatesLastVisibleLine = NO;
     _usesSingleLineMode = NO;
     _baseWritingDirection = CPWritingDirectionNatural;
@@ -285,6 +289,8 @@ var CPCellDefaultTitle = @"Cell";
     _refusesFirstResponder = NO;
     _showsFirstResponder = NO;
     _focusRingType = [[self class] defaultFocusRingType];
+
+    _activeView = nil;
 }
 
 // MARK: - Type and state
@@ -316,7 +322,11 @@ var CPCellDefaultTitle = @"Cell";
             _objectValue = CPCellDefaultTitle;
             _contents = CPCellDefaultTitle;
             _hasValidObjectValue = YES;
-            _font = [CPFont systemFontOfSize:[CPFont systemFontSize]];
+            /*
+                2026-12-08: Apple documents that the cell gets the system
+                font. The font is not stored: -font gives the theme font of
+                the view or the system font while no font is set.
+            */
             break;
 
         case CPNullCellType:
@@ -399,6 +409,94 @@ var CPCellDefaultTitle = @"Cell";
 - (void)setNextState
 {
     [self setState:[self nextState]];
+}
+
+// MARK: - Theme values
+
+/*
+    2026-12-08: A cell has no theme of its own. It reads theme values from
+    the view in which it is drawn, tracked or hit-tested, for that call
+    only; outside such a call, from its control view. Theme data stays
+    keyed on the control classes (design of 2026-12-06).
+*/
+
+/*
+    Returns the view through which the cell reads theme values.
+*/
+- (CPView)_themeView
+{
+    return _activeView || [self controlView];
+}
+
+/*
+    Runs aFunction with aView as the view of the current call, and restores
+    the previous view after it, also if aFunction raises.
+*/
+- (id)_performWithActiveView:(CPView)aView function:(Function)aFunction
+{
+    var previousView = _activeView;
+
+    _activeView = aView;
+
+    try
+    {
+        return aFunction();
+    }
+    finally
+    {
+        _activeView = previousView;
+    }
+}
+
+/*
+    Returns the theme state of the cell in aView: the states of the view,
+    with the cell's own states for enabled, highlighted, on and control
+    size in place of the view's.
+*/
+- (ThemeState)_themeStateInView:(CPView)aView
+{
+    var state = ([aView themeState] || CPThemeStateNormal)
+            .without(CPThemeStateDisabled)
+            .without(CPThemeStateHighlighted)
+            .without(CPThemeStateSelected)
+            .without(CPThemeStateControlSizeRegular)
+            .without(CPThemeStateControlSizeSmall)
+            .without(CPThemeStateControlSizeMini)
+            .without(CPThemeStateControlSizeLarge);
+
+    if (!_isEnabled)
+        state = state.and(CPThemeStateDisabled);
+
+    if (_isHighlighted)
+        state = state.and(CPThemeStateHighlighted);
+
+    /*
+        2026-12-08: Cappuccino themes give the on state of a control as
+        CPThemeStateSelected (CPButton and CPSegmentedControl), so a cell in
+        the on state reads the selected values. The mixed state has no theme
+        state of its own and reads the normal values.
+    */
+    if (_state === CPOnState)
+        state = state.and(CPThemeStateSelected);
+
+    return state.and(CPControlSizeThemeStates[_controlSize] || CPThemeStateControlSizeRegular);
+}
+
+/*
+    Returns the value of a theme attribute of aView in the theme state of
+    the cell, or nil if the view has no such attribute or no value for it.
+*/
+- (id)_themeValueForAttribute:(CPString)aName inView:(CPView)aView
+{
+    if (!aView || ![aView hasThemeAttribute:aName])
+        return nil;
+
+    var value = [aView valueForThemeAttribute:aName inState:[self _themeStateInView:aView]];
+
+    if (value === nil || value === undefined || value === [CPNull null])
+        return nil;
+
+    return value;
 }
 
 // MARK: - Control view

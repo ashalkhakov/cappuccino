@@ -209,8 +209,8 @@ function _CPCellNumber(n)
     var attributes = @{},
         paragraphStyle = [[CPParagraphStyle defaultParagraphStyle] mutableCopy];
 
-    [paragraphStyle setAlignment:_alignment];
-    [paragraphStyle setLineBreakMode:_lineBreakMode];
+    [paragraphStyle setAlignment:[self alignment]];
+    [paragraphStyle setLineBreakMode:[self lineBreakMode]];
     [paragraphStyle setBaseWritingDirection:_baseWritingDirection];
 
     [attributes setObject:paragraphStyle forKey:CPParagraphStyleAttributeName];

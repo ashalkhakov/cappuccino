@@ -143,8 +143,17 @@
 */
 - (void)_updateControlView
 {
-    if (_controlView && [_controlView respondsToSelector:@selector(updateCell:)])
+    if (!_controlView)
+        return;
+
+    /*
+        2026-12-08: A view without -updateCell: lays out again, because a
+        control draws its cells in layout (see CPCell+Drawing.j).
+    */
+    if ([_controlView respondsToSelector:@selector(updateCell:)])
         [_controlView updateCell:self];
+    else
+        [_controlView setNeedsLayout];
 }
 
 /*

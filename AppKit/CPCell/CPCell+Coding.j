@@ -28,7 +28,10 @@
     Returns a copy of the cell. Like AppKit's cell copy, it copies each
     instance variable of each class, so a subclass is copied without an
     override of its own. The copy shares the objects that the original
-    refers to, has no represented object and is not tracking.
+    refers to, has no represented object, is not tracking and is in no
+    drawing call. It keeps only the values set on the original: an unset
+    font, alignment or line break mode stays unset, so the copy reads the
+    theme of its own view.
 */
 - (id)copy
 {
@@ -54,6 +57,7 @@
     copy._representedObject = nil;
     copy._trackingSession = nil;
     copy._hasPendingTrackingEvent = NO;
+    copy._activeView = nil;
 
     return copy;
 }
@@ -62,7 +66,8 @@
 
 /*
     Each archived instance variable of CPCell: its key, its name and how it
-    is coded. An object that is nil is not encoded. On decoding, a missing
+    is coded. An object, or an optional integer, that is nil is not
+    encoded: nil means not set, so that the theme value applies. On decoding, a missing
     key leaves the default of -_initCellDefaults. The represented object and
     the modifier flags of the last press and the tracking state are not
     archived.
@@ -95,9 +100,9 @@ var CPCellCodedIvars = [
         ["CPCellControlSizeKey",                    "_controlSize",                     "int"],
         ["CPCellBackgroundStyleKey",                "_backgroundStyle",                 "int"],
         ["CPCellIdentifierKey",                     "_identifier",                      "object"],
-        ["CPCellAlignmentKey",                      "_alignment",                       "int"],
+        ["CPCellAlignmentKey",                      "_alignment",                       "optional-int"],
         ["CPCellFontKey",                           "_font",                            "object"],
-        ["CPCellLineBreakModeKey",                  "_lineBreakMode",                   "int"],
+        ["CPCellLineBreakModeKey",                  "_lineBreakMode",                   "optional-int"],
         ["CPCellTruncatesLastVisibleLineKey",       "_truncatesLastVisibleLine",        "bool"],
         ["CPCellUsesSingleLineModeKey",             "_usesSingleLineMode",              "bool"],
         ["CPCellBaseWritingDirectionKey",           "_baseWritingDirection",            "int"],
@@ -131,6 +136,7 @@ var CPCellCodedIvars = [
             switch (entry[2])
             {
                 case "int":
+                case "optional-int":
                     self[entry[1]] = [aCoder decodeIntForKey:key];
                     break;
 
@@ -159,6 +165,11 @@ var CPCellCodedIvars = [
         {
             case "int":
                 [aCoder encodeInt:value forKey:key];
+                break;
+
+            case "optional-int":
+                if (value !== nil && value !== undefined)
+                    [aCoder encodeInt:value forKey:key];
                 break;
 
             case "bool":

@@ -20,24 +20,529 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+@import <Foundation/CPNotificationCenter.j>
+
 @import "CPCellCore.j"
+@import "CPImage.j"
+@import "CPPlatformString.j"
 
 /*
-    2026-12-08: -drawWithFrame:inView:, -drawInteriorWithFrame:inView: and
-    -draggingImageComponentsWithFrame:inView: are not implemented yet. The
-    cell draws into the view that it is given and owns no elements; the
-    medium of the drawing is not decided. Cappuccino has no
-    CPDraggingImageComponent class.
+    2026-12-08: Drawing model (decided 2026-12-06 and 2026-12-08). A cell is
+    not a view and owns no DOM elements. -drawWithFrame:inView: creates or
+    updates elements that belong to the view it is given, one set for each
+    cell, and keeps them for the next call, so a drawing updates elements
+    and does not rebuild them. A view keeps the elements of a cell until it
+    calls -_removeCellDrawingElementsForCell:, which a control does when it
+    no longer shows the cell.
+
+    A change to the cell asks the view to lay out again; a control draws its
+    cells from -layoutSubviews. Cappuccino controls build their DOM in
+    layout, and -drawRect: would add a canvas to the view.
+
+    Without a DOM (the unit tests), the elements are plain objects with the
+    same style properties, so that the drawing can be inspected.
+
+    Cappuccino has no CPDraggingImageComponent class, so
+    -draggingImageComponentsWithFrame:inView: returns an empty array.
 */
+
+/*
+    For each view, the drawing elements of each cell: view -> { cell UID ->
+    { name -> element } }. A WeakMap does not keep a view alive, and needs
+    no instance variable in CPView.
+*/
+var CPCellDrawingElements = new WeakMap();
+
+function _CPCellCreateElement(aTagName)
+{
+    var element;
+
+    if (CPDOMAvailable)
+        element = document.createElement(aTagName);
+    else
+        element = { tagName: aTagName.toUpperCase(), style: {}, textContent: "", src: "" };
+
+    /*
+        2026-12-08: Each element is placed in the coordinates of the view.
+        A border is drawn inside the frame of the cell, so the frame keeps
+        its size with or without a border.
+    */
+    element.style.position = "absolute";
+    element.style.boxSizing = "border-box";
+
+    return element;
+}
+
+function _CPCellSetElementFrame(anElement, aFrame)
+{
+    var style = anElement.style;
+
+    style.left = Math.round(CGRectGetMinX(aFrame)) + "px";
+    style.top = Math.round(CGRectGetMinY(aFrame)) + "px";
+    style.width = Math.max(0.0, Math.round(CGRectGetWidth(aFrame))) + "px";
+    style.height = Math.max(0.0, Math.round(CGRectGetHeight(aFrame))) + "px";
+    style.display = "";
+}
+
+function _CPCellHideElement(anElement)
+{
+    if (anElement)
+        anElement.style.display = "none";
+}
+
+var CPCellEllipsis = "…";
+
+/*
+    Returns the user-perceived characters of aString, so that truncation
+    does not split a character that is made of several code points.
+*/
+function _CPCellTextUnits(aString)
+{
+    if (typeof Intl !== "undefined" && Intl.Segmenter)
+        return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(aString), function(aSegment)
+        {
+            return aSegment.segment;
+        });
+
+    return Array.from(aString);
+}
+
+/*
+    2026-12-08: CSS draws an ellipsis only at the tail of a line
+    (text-overflow). AppKit also truncates at the head and in the middle;
+    Cappuccino covers the gap: it measures the text with aMeasure and
+    replaces the characters that do not fit with an ellipsis. The ellipsis
+    goes before the kept tail (head), or between the kept head and tail
+    (middle); the head keeps the extra character of an odd count. A binary
+    search finds the longest string that fits in aWidth. If not even the
+    ellipsis fits, the ellipsis is returned and clips.
+
+    @param aString the text
+    @param aWidth the width available
+    @param aMode CPLineBreakByTruncatingHead or CPLineBreakByTruncatingMiddle
+    @param aMeasure a function that returns the width of a string
+*/
+function _CPCellTruncatedString(aString, aWidth, aMode, aMeasure)
+{
+    if (!aString || aMeasure(aString) <= aWidth)
+        return aString;
+
+    var units = _CPCellTextUnits(aString),
+        count = units.length,
+        candidate = function(keptCount)
+        {
+            if (aMode === CPLineBreakByTruncatingHead)
+                return CPCellEllipsis + units.slice(count - keptCount).join("");
+
+            var headCount = Math.ceil(keptCount / 2),
+                tailCount = keptCount - headCount;
+
+            return units.slice(0, headCount).join("") + CPCellEllipsis + units.slice(count - tailCount).join("");
+        },
+        low = 1,
+        high = count - 1,
+        best = CPCellEllipsis;
+
+    while (low <= high)
+    {
+        var middle = (low + high) >> 1,
+            string = candidate(middle);
+
+        if (aMeasure(string) <= aWidth)
+        {
+            best = string;
+            low = middle + 1;
+        }
+        else
+            high = middle - 1;
+    }
+
+    return best;
+}
+
+/*
+    Sets the CSS of anElement for a line break mode. Truncation at the head
+    and in the middle is done on the text itself (_CPCellTruncatedString),
+    so the CSS clips those modes.
+
+    2026-12-08: With a wrapping mode, truncatesLastVisibleLine ends the last
+    line that fits with an ellipsis. CSS does this with line-clamp, which
+    needs the number of lines: the height of the text divided by the line
+    height of the font. Without a line height (no DOM) the text clips.
+*/
+function _CPCellApplyLineBreakMode(anElement, aMode, isSingleLine, truncatesLastLine, aLineCount)
+{
+    var style = anElement.style,
+        wraps = !isSingleLine && (aMode === CPLineBreakByWordWrapping || aMode === CPLineBreakByCharWrapping);
+
+    style.overflow = "hidden";
+    style.display = "";
+    style.webkitBoxOrient = "";
+    style.webkitLineClamp = "";
+
+    if (wraps)
+    {
+        style.whiteSpace = "pre-wrap";
+        style.wordBreak = aMode === CPLineBreakByCharWrapping ? "break-all" : "normal";
+        style.overflowWrap = "break-word";
+        style.textOverflow = "clip";
+
+        if (truncatesLastLine && aLineCount > 0)
+        {
+            style.display = "-webkit-box";
+            style.webkitBoxOrient = "vertical";
+            style.webkitLineClamp = String(aLineCount);
+            style.textOverflow = "ellipsis";
+        }
+
+        return;
+    }
+
+    style.whiteSpace = "pre";
+    style.wordBreak = "normal";
+    style.overflowWrap = "normal";
+    style.textOverflow = aMode === CPLineBreakByTruncatingTail ? "ellipsis" : "clip";
+}
+
+function _CPCellCSSTextAlign(anAlignment)
+{
+    switch (anAlignment)
+    {
+        case CPLeftTextAlignment:
+            return "left";
+
+        case CPRightTextAlignment:
+            return "right";
+
+        case CPCenterTextAlignment:
+            return "center";
+
+        case CPJustifiedTextAlignment:
+            return "justify";
+
+        /*
+            2026-12-08: CPNaturalTextAlignment follows the writing
+            direction of the text, which is what CSS "start" does.
+        */
+        default:
+            return "start";
+    }
+}
+
+@implementation CPView (CPCellDrawing)
+
+/*
+    Returns the element named aName that the view keeps for aCell, or nil.
+*/
+- (DOMElement)_cellDrawingElement:(CPString)aName forCell:(CPCell)aCell
+{
+    var elements = CPCellDrawingElements.get(self),
+        elementsForCell = elements && elements[[aCell UID]];
+
+    return (elementsForCell && elementsForCell[aName]) || nil;
+}
+
+/*
+    Returns the element named aName that the view keeps for aCell, and
+    creates it if it does not exist. A new element goes in front of the
+    view's own drawing and behind its subviews.
+*/
+- (DOMElement)_cellDrawingElement:(CPString)aName forCell:(CPCell)aCell tagName:(CPString)aTagName
+{
+    var element = [self _cellDrawingElement:aName forCell:aCell];
+
+    if (element)
+        return element;
+
+    var elements = CPCellDrawingElements.get(self);
+
+    if (!elements)
+    {
+        elements = {};
+        CPCellDrawingElements.set(self, elements);
+    }
+
+    var uid = [aCell UID],
+        elementsForCell = elements[uid] || (elements[uid] = {});
+
+    element = _CPCellCreateElement(aTagName);
+    elementsForCell[aName] = element;
+
+    /*
+        2026-12-08: A cell draws the view's own content, as -drawRect: does
+        in AppKit, and subviews draw over the content of their superview. So
+        the element goes before the first subview element.
+    */
+    var parentElement = self._DOMElement;
+
+    if (CPDOMAvailable && parentElement)
+    {
+        var subviews = [self subviews],
+            before = nil;
+
+        for (var i = 0, count = [subviews count]; i < count && !before; i++)
+        {
+            var subviewElement = subviews[i]._DOMElement;
+
+            if (subviewElement && subviewElement.parentNode === parentElement)
+                before = subviewElement;
+        }
+
+        if (before)
+            parentElement.insertBefore(element, before);
+        else
+            parentElement.appendChild(element);
+    }
+
+    return element;
+}
+
+/*
+    Removes the elements that the view keeps for aCell. A control calls this
+    when it no longer shows the cell.
+*/
+- (void)_removeCellDrawingElementsForCell:(CPCell)aCell
+{
+    var elements = CPCellDrawingElements.get(self),
+        uid = [aCell UID],
+        elementsForCell = elements && elements[uid];
+
+    if (!elementsForCell)
+        return;
+
+    for (var name in elementsForCell)
+    {
+        if (!elementsForCell.hasOwnProperty(name))
+            continue;
+
+        var element = elementsForCell[name];
+
+        if (CPDOMAvailable && element.parentNode)
+            element.parentNode.removeChild(element);
+    }
+
+    delete elements[uid];
+}
+
+/*
+    Lays the view out again when an image that a cell draws has loaded.
+*/
+- (void)_cellImageDidLoad:(CPNotification)aNotification
+{
+    [[CPNotificationCenter defaultCenter] removeObserver:self name:CPImageDidLoadNotification object:[aNotification object]];
+    [self setNeedsLayout];
+}
+
+@end
 
 @implementation CPCell (Drawing)
 
+/*!
+    Draws the border or bezel of the cell, then its interior, in aView. The
+    cell becomes the control view of an action cell.
+    @param aFrame the frame of the cell in the coordinates of aView
+    @param aView the view in which to draw
+*/
 - (void)drawWithFrame:(CGRect)aFrame inView:(CPView)aView
 {
+    if (!aView)
+        return;
+
+    [self setControlView:aView];
+
+    var cell = self;
+
+    [self _performWithActiveView:aView function:function()
+    {
+        [cell _drawBorderWithFrame:aFrame inView:aView];
+        [cell drawInteriorWithFrame:aFrame inView:aView];
+    }];
 }
 
+/*!
+    Draws the interior of the cell in aView: the title of a text cell or
+    the image of an image cell. A null cell draws nothing.
+    @param aFrame the frame of the cell in the coordinates of aView
+    @param aView the view in which to draw
+*/
 - (void)drawInteriorWithFrame:(CGRect)aFrame inView:(CPView)aView
 {
+    if (!aView)
+        return;
+
+    var cell = self;
+
+    [self _performWithActiveView:aView function:function()
+    {
+        var type = [cell type];
+
+        if (type === CPTextCellType)
+            [cell _drawTitleWithFrame:[cell titleRectForBounds:aFrame] inView:aView];
+        else
+            _CPCellHideElement([aView _cellDrawingElement:@"title" forCell:cell]);
+
+        if (type === CPImageCellType)
+            [cell _drawImageWithFrame:[cell imageRectForBounds:aFrame] inView:aView];
+        else
+            _CPCellHideElement([aView _cellDrawingElement:@"image" forCell:cell]);
+    }];
+}
+
+/*
+    Draws the border or the bezel from the theme of the view.
+
+    2026-12-08: NSCell draws its own border and bezel. In Cappuccino the
+    look comes from the theme (decided 2026-12-08): the bezel uses the
+    view's "bezel-color" and the border its "border-color", in the theme
+    state of the cell. A view without the attribute, or without a value for
+    it, gets no border or bezel. Apple documents that a cell has a border or
+    a bezel, not both.
+*/
+- (void)_drawBorderWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    var isBezeled = [self isBezeled],
+        color = isBezeled ? [self _themeValueForAttribute:@"bezel-color" inView:aView]
+                          : ([self isBordered] ? [self _themeValueForAttribute:@"border-color" inView:aView] : nil);
+
+    if (!color)
+    {
+        _CPCellHideElement([aView _cellDrawingElement:@"border" forCell:self]);
+        return;
+    }
+
+    var element = [aView _cellDrawingElement:@"border" forCell:self tagName:@"div"],
+        cssString = [color cssString];
+
+    _CPCellSetElementFrame(element, aFrame);
+
+    if (isBezeled)
+    {
+        element.style.border = "";
+        element.style.background = cssString;
+    }
+    else
+    {
+        element.style.background = "";
+        element.style.border = "1px solid " + cssString;
+    }
+}
+
+/*
+    Draws the string value of a text cell in aFrame.
+*/
+- (void)_drawTitleWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    var element = [aView _cellDrawingElement:@"title" forCell:self tagName:@"div"],
+        style = element.style;
+
+    _CPCellSetElementFrame(element, aFrame);
+
+    var font = [self font],
+        mode = [self lineBreakMode],
+        isSingleLine = [self usesSingleLineMode],
+        string = [self stringValue],
+        lineHeight = [font defaultLineHeightForFont] || 0.0,
+        lineCount = lineHeight > 0.0 ? Math.max(1, Math.floor(CGRectGetHeight(aFrame) / lineHeight)) : 0;
+
+    /*
+        2026-12-08: The truncated text is kept with its inputs, so that a
+        drawing with the same text, width, mode and font measures nothing.
+        A highlight lays the view out again; it must stay cheap.
+    */
+    if (mode === CPLineBreakByTruncatingHead || mode === CPLineBreakByTruncatingMiddle)
+    {
+        var width = CGRectGetWidth(aFrame),
+            key = [string, width, mode, [font cssString]].join("\u0000");
+
+        if (element._CPCellTruncationKey !== key)
+        {
+            element._CPCellTruncationKey = key;
+            element._CPCellTruncatedString = _CPCellTruncatedString(string, width, mode, function(aString)
+            {
+                return [CPPlatformString sizeOfString:aString withFont:font forWidth:0].width;
+            });
+        }
+
+        string = element._CPCellTruncatedString;
+    }
+    else
+        element._CPCellTruncationKey = nil;
+
+    element.textContent = string;
+
+    style.font = [font cssString];
+    style.color = [[self _textColorInView:aView] cssString];
+    style.textAlign = _CPCellCSSTextAlign([self alignment]);
+    style.direction = [self baseWritingDirection] === CPWritingDirectionRightToLeft ? "rtl" : ([self baseWritingDirection] === CPWritingDirectionLeftToRight ? "ltr" : "");
+
+    _CPCellApplyLineBreakMode(element, mode, isSingleLine, [self truncatesLastVisibleLine], lineCount);
+}
+
+/*
+    Returns the colour of the text of the cell in aView.
+
+    2026-12-08: NSCell has no text colour property. The colour is the
+    view's "text-color" in the theme state of the cell. Without it, Apple
+    documents that the text of a disabled cell is grey, and that a text
+    cell can draw its text white on an emphasized background.
+*/
+- (CPColor)_textColorInView:(CPView)aView
+{
+    var themeColor = [self _themeValueForAttribute:@"text-color" inView:aView];
+
+    if (themeColor)
+        return themeColor;
+
+    if (![self isEnabled])
+        return [CPColor disabledControlTextColor];
+
+    if ([self interiorBackgroundStyle] === CPBackgroundStyleEmphasized)
+        return [CPColor alternateSelectedControlTextColor];
+
+    return [CPColor controlTextColor];
+}
+
+/*
+    Draws the image of an image cell, centred in aFrame at its own size.
+
+    2026-12-08: Apple documents that an image cell draws its image centred
+    in its frame. NSCell has no image scaling; subclasses that scale draw
+    the image themselves. An image that has not loaded has no size yet: the
+    view lays out again when it loads.
+*/
+- (void)_drawImageWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    var image = [self image];
+
+    if (!image)
+    {
+        _CPCellHideElement([aView _cellDrawingElement:@"image" forCell:self]);
+        return;
+    }
+
+    if ([image loadStatus] !== CPImageLoadStatusCompleted)
+        [[CPNotificationCenter defaultCenter] addObserver:aView selector:@selector(_cellImageDidLoad:) name:CPImageDidLoadNotification object:image];
+
+    var element = [aView _cellDrawingElement:@"image" forCell:self tagName:@"img"];
+
+    _CPCellSetElementFrame(element, [self _imageFrameInRect:aFrame]);
+
+    if (element.src !== [image filename])
+        element.src = [image filename];
+}
+
+/*
+    Returns the frame of the image of the cell, centred in aRect at the
+    image's own size.
+*/
+- (CGRect)_imageFrameInRect:(CGRect)aRect
+{
+    var size = [[self image] size] || CGSizeMakeZero();
+
+    return CGRectMake(CGRectGetMidX(aRect) - size.width / 2.0,
+                      CGRectGetMidY(aRect) - size.height / 2.0,
+                      size.width,
+                      size.height);
 }
 
 /*!
@@ -53,8 +558,8 @@
 }
 
 /*!
-    Sets whether the cell is highlighted and asks the view to redraw the
-    frame of the cell. A disabled cell cannot be highlighted.
+    Sets whether the cell is highlighted and asks the view to draw the cell
+    again. A disabled cell cannot be highlighted.
     @param shouldHighlight YES to highlight the cell, NO to remove the
     highlight
 */
@@ -69,12 +574,12 @@
         return;
 
     /*
-        2026-12-08: Apple documents that this method redraws the cell. The
-        drawing medium is not decided yet, so the cell asks the view to
-        redraw its frame, which works with any medium.
+        2026-12-08: Apple documents that this method redraws the cell. A
+        control draws its cells in layout (see the drawing model above), so
+        the cell asks the view to lay out again. A nil view does nothing.
     */
     [self setHighlighted:shouldHighlight];
-    [aView setNeedsDisplayInRect:aFrame];
+    [aView setNeedsLayout];
 }
 
 /*!

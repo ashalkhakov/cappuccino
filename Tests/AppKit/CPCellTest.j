@@ -732,7 +732,7 @@
     [cell setControlSize:CPSmallControlSize];
 
     [self assert:CPSmallControlSize equals:[cell controlSize]];
-    [self assert:font same:[cell font]];
+    [self assert:font equals:[cell font]];
 }
 
 - (void)testTheInteriorBackgroundStyleFollowsTheBackgroundStyle
@@ -873,7 +873,7 @@
 
 // MARK: - Drawing and geometry
 
-- (void)testHighlightAsksTheViewToRedrawTheCell
+- (void)testHighlightAsksTheViewToLayOutAgain
 {
     var cell = [[CPCell alloc] init],
         view = [[_CPCellTestView alloc] initWithFrame:CGRectMake(0, 0, 100, 20)],
@@ -883,13 +883,24 @@
     [cell highlight:YES withFrame:frame inView:view];
 
     [self assertTrue:[cell isHighlighted]];
-    [self assert:1 equals:[view displayedRects].length];
-    [self assertTrue:CGRectEqualToRect(frame, [view displayedRects][0])];
+    [self assert:1 equals:[view layoutRequests]];
+
+    [cell highlight:YES withFrame:frame inView:view];
+
+    [self assert:1 equals:[view layoutRequests]];
 
     [cell highlight:NO withFrame:frame inView:view];
 
     [self assertFalse:[cell isHighlighted]];
-    [self assert:2 equals:[view displayedRects].length];
+    [self assert:2 equals:[view layoutRequests]];
+}
+
+- (void)testHighlightWithoutAViewIsSafe
+{
+    var cell = [[CPCell alloc] init];
+
+    [self assertNoThrow:function() { [cell highlight:YES withFrame:CGRectMakeZero() inView:nil]; }];
+    [self assertTrue:[cell isHighlighted]];
 }
 
 - (void)testADisabledCellCannotBeHighlighted
@@ -902,7 +913,7 @@
     [cell highlight:YES withFrame:[view bounds] inView:view];
 
     [self assertFalse:[cell isHighlighted]];
-    [self assert:0 equals:[view displayedRects].length];
+    [self assert:0 equals:[view layoutRequests]];
 }
 
 - (void)testTheExpansionFrameDrawsWithTheFrame
@@ -1134,27 +1145,31 @@
 @end
 
 /*
-    A view that records the rectangles it is asked to redraw.
+    A view that counts the requests to lay it out again.
 */
 @implementation _CPCellTestView : CPView
 {
-    CPArray _displayedRects;
+    int     _layoutRequests;
+    BOOL    _isCounting;
 }
 
 - (void)reset
 {
-    _displayedRects = [];
+    _layoutRequests = 0;
+    _isCounting = YES;
 }
 
-- (CPArray)displayedRects
+- (int)layoutRequests
 {
-    return _displayedRects;
+    return _layoutRequests || 0;
 }
 
-- (void)setNeedsDisplayInRect:(CGRect)aRect
+- (void)setNeedsLayout
 {
-    if (_displayedRects)
-        _displayedRects.push(aRect);
+    if (_isCounting)
+        _layoutRequests = (_layoutRequests || 0) + 1;
+
+    [super setNeedsLayout];
 }
 
 @end

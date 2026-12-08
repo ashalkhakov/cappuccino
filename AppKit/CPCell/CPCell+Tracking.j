@@ -53,8 +53,6 @@
     callback, which takes the next event of the gesture and ignores it. A
     new session on the same cell uses that callback instead.
 
-    -hitTestForEvent:inRect:ofView: and -resetCursorRect:inView: are not
-    implemented yet. They depend on the geometry of the cell.
 */
 
 /*
@@ -102,6 +100,26 @@ var CPCellTrackingEventMask = CPLeftMouseDraggedMask | CPLeftMouseUpMask | CPPer
 - (BOOL)trackMouse:(CPEvent)anEvent inRect:(CGRect)cellFrame ofView:(CPView)aView untilMouseUp:(BOOL)untilMouseUp
 {
     /*
+        2026-12-08: While it tracks, the cell reads theme values through the
+        view in which it is tracked, as it does through the view in which it
+        is drawn (see the theme values in CPCellCore.j).
+    */
+    var cell = self;
+
+    [self _performWithActiveView:aView function:function()
+    {
+        [cell _startTrackingWithEvent:anEvent inRect:cellFrame ofView:aView untilMouseUp:untilMouseUp];
+    }];
+
+    return NO;
+}
+
+/*
+    Starts a tracking session; see -trackMouse:inRect:ofView:untilMouseUp:.
+*/
+- (void)_startTrackingWithEvent:(CPEvent)anEvent inRect:(CGRect)cellFrame ofView:(CPView)aView untilMouseUp:(BOOL)untilMouseUp
+{
+    /*
         2026-12-08: AppKit's modal loop cannot overlap a second call. Here a
         second call can come before the first session ends, so it cancels
         that session; each call still gets exactly one result.
@@ -120,7 +138,7 @@ var CPCellTrackingEventMask = CPLeftMouseDraggedMask | CPLeftMouseUpMask | CPPer
     if (![self isEnabled] || (!untilMouseUp && !CGRectContainsPoint(cellFrame, point)))
     {
         [self _sendTrackingResult:NO mouseIsUp:NO toView:aView];
-        return NO;
+        return;
     }
 
     var isMouseDown = [anEvent type] === CPLeftMouseDown,
@@ -148,14 +166,14 @@ var CPCellTrackingEventMask = CPLeftMouseDraggedMask | CPLeftMouseUpMask | CPPer
     session.continues = [self startTrackingAt:point inView:aView];
 
     if (_trackingSession !== session)
-        return NO;
+        return;
 
     if (isMouseDown && (_sendActionMask & CPLeftMouseDownMask))
     {
         [self _sendActionFromView:aView sender:aView];
 
         if (_trackingSession !== session)
-            return NO;
+            return;
     }
 
     /*
@@ -176,8 +194,6 @@ var CPCellTrackingEventMask = CPLeftMouseDraggedMask | CPLeftMouseUpMask | CPPer
     }
 
     [self _awaitTrackingEvent];
-
-    return NO;
 }
 
 /*!
@@ -234,11 +250,65 @@ var CPCellTrackingEventMask = CPLeftMouseDraggedMask | CPLeftMouseUpMask | CPPer
     @deref(intervalRef) = 0.025;
 }
 
+/*!
+    Returns where an event falls in the cell, as a mask of CPCellHitResult
+    values.
+    - An image cell: CPCellHitContentArea if the event is in its image,
+      otherwise CPCellHitNone.
+    - A text cell with text: CPCellHitContentArea if the event is in its
+      title rectangle, with CPCellHitEditableTextArea if the cell is
+      enabled; otherwise CPCellHitNone. A text cell without text returns
+      CPCellHitNone.
+    - A null cell: CPCellHitContentArea, with CPCellHitTrackableArea if the
+      cell is enabled.
+    @param anEvent the event
+    @param cellFrame the frame of the cell in the coordinates of aView
+    @param aView the view that shows the cell
+*/
 - (CPCellHitResult)hitTestForEvent:(CPEvent)anEvent inRect:(CGRect)cellFrame ofView:(CPView)aView
 {
-    return CPCellHitNone;
+    var cell = self;
+
+    return [self _performWithActiveView:aView function:function()
+    {
+        var point = [aView convertPoint:[anEvent locationInWindow] fromView:nil];
+
+        switch ([cell type])
+        {
+            case CPImageCellType:
+                if ([cell image] && CGRectContainsPoint([cell _imageFrameInRect:[cell imageRectForBounds:cellFrame]], point))
+                    return CPCellHitContentArea;
+
+                return CPCellHitNone;
+
+            /*
+                2026-12-08: Apple documents a hit "in the text". The title
+                rectangle stands for the text: the bounds of the glyphs need
+                a DOM to measure, and the title rectangle is where the text
+                draws and where editing starts.
+            */
+            case CPTextCellType:
+                if (![[cell stringValue] length] || !CGRectContainsPoint([cell titleRectForBounds:cellFrame], point))
+                    return CPCellHitNone;
+
+                return CPCellHitContentArea | ([cell isEnabled] ? CPCellHitEditableTextArea : 0);
+        }
+
+        /*
+            2026-12-08: Apple documents that a null cell returns the content
+            area, and the trackable area too if it is enabled and would
+            track. An enabled cell tracks; GNUstep makes the same test.
+        */
+        return CPCellHitContentArea | ([cell isEnabled] ? CPCellHitTrackableArea : 0);
+    }];
 }
 
+/*
+    2026-12-08: Apple documents that this method sets the I-beam cursor over
+    an enabled, selectable text cell. Cappuccino has no cursor rectangles
+    (-[CPView addCursorRect:cursor:]); cursors change through tracking
+    areas. The method does nothing until CPView has cursor rectangles.
+*/
 - (void)resetCursorRect:(CGRect)cellFrame inView:(CPView)aView
 {
 }
@@ -265,12 +335,27 @@ var CPCellTrackingEventMask = CPLeftMouseDraggedMask | CPLeftMouseUpMask | CPPer
 }
 
 /*
-    Handles the next event of the gesture.
+    Handles the next event of the gesture, with the view of the session as
+    the view through which the cell reads theme values.
 */
 - (void)_trackingEvent:(CPEvent)anEvent
 {
     _hasPendingTrackingEvent = NO;
 
+    var cell = self,
+        view = _trackingSession ? _trackingSession.view : nil;
+
+    [self _performWithActiveView:view function:function()
+    {
+        [cell _handleTrackingEvent:anEvent];
+    }];
+}
+
+/*
+    Handles the next event of the gesture.
+*/
+- (void)_handleTrackingEvent:(CPEvent)anEvent
+{
     var type = [anEvent type],
         session = _trackingSession;
 

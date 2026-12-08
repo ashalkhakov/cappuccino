@@ -36,12 +36,17 @@
 // MARK: - Alignment and font
 
 /*!
-    Returns the alignment of the text of the cell. The default is
-    CPNaturalTextAlignment.
+    Returns the alignment of the text of the cell: the alignment set on the
+    cell, or the theme value of the view, or CPNaturalTextAlignment.
 */
 - (CPTextAlignment)alignment
 {
-    return _alignment;
+    if (_alignment !== nil)
+        return _alignment;
+
+    var themeValue = [self _themeValueForAttribute:@"alignment" inView:[self _themeView]];
+
+    return themeValue !== nil ? themeValue : CPNaturalTextAlignment;
 }
 
 /*!
@@ -53,11 +58,24 @@
 }
 
 /*!
-    Returns the font of the cell, or nil if the cell is not a text cell.
+    Returns the font of the cell, or nil if the cell is not a text cell: the
+    font set on the cell, or the theme font of the view, or the system font
+    at the default size.
 */
 - (CPFont)font
 {
-    return _type === CPTextCellType ? _font : nil;
+    if (_type !== CPTextCellType)
+        return nil;
+
+    /*
+        2026-12-08: The default is the system font at the default size, not
+        the size for the control size: Apple documents that a text cell gets
+        "the system font at the default size", and that a change of control
+        size does not change the font.
+    */
+    return _font
+        || [self _themeValueForAttribute:@"font" inView:[self _themeView]]
+        || [CPFont systemFontOfSize:[CPFont systemFontSize]];
 }
 
 /*!
@@ -75,12 +93,22 @@
 // MARK: - Line breaks and wrapping
 
 /*!
-    Returns the line break mode of the text of the cell. The default is
-    CPLineBreakByWordWrapping.
+    Returns the line break mode of the text of the cell: the mode set on
+    the cell, or the theme value of the view, or CPLineBreakByWordWrapping.
 */
 - (CPLineBreakMode)lineBreakMode
 {
-    return _lineBreakMode;
+    if (_lineBreakMode !== nil)
+        return _lineBreakMode;
+
+    var themeValue = [self _themeValueForAttribute:@"line-break-mode" inView:[self _themeView]];
+
+    /*
+        2026-12-08: Apple documents no default line break mode for NSCell.
+        GNUstep uses word wrapping; not verified against AppKit. It agrees
+        with -isScrollable: a cell that does not scroll wraps.
+    */
+    return themeValue !== nil ? themeValue : CPLineBreakByWordWrapping;
 }
 
 /*!
@@ -96,7 +124,9 @@
 */
 - (BOOL)wraps
 {
-    return _lineBreakMode === CPLineBreakByWordWrapping || _lineBreakMode === CPLineBreakByCharWrapping;
+    var mode = [self lineBreakMode];
+
+    return mode === CPLineBreakByWordWrapping || mode === CPLineBreakByCharWrapping;
 }
 
 /*!
