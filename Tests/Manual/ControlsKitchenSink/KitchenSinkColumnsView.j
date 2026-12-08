@@ -32,6 +32,9 @@
     its top edge and its height. A view with a left column only gives it the whole width
     inside the two outer margins.
 
+    An optional bottom view takes the whole width inside the outer margins. It keeps its top
+    edge and fills the height down to the bottom margin, so it grows with the window.
+
     Autoresizing masks only approximate an equal split, because a view shares a change of width
     among its flexible margins and its width in proportion to their sizes.
 */
@@ -39,6 +42,7 @@
 {
     CPView  _leftColumn;
     CPView  _rightColumn;
+    CPView  _bottomView;
     float   _margin;
 }
 
@@ -56,25 +60,41 @@
     [self resizeSubviewsWithOldSize:[self frameSize]];
 }
 
+- (void)setBottomView:(CPView)aView
+{
+    _bottomView = aView;
+
+    [self addSubview:_bottomView];
+    [self resizeSubviewsWithOldSize:[self frameSize]];
+}
+
 - (void)resizeSubviewsWithOldSize:(CGSize)anOldSize
 {
-    if (!_leftColumn)
-        return;
+    var bounds = [self bounds],
+        fullWidth = CGRectGetWidth(bounds) - 2.0 * _margin;
 
-    if (!_rightColumn)
+    if (_leftColumn && !_rightColumn)
     {
         var singleFrame = [_leftColumn frame];
 
-        [_leftColumn setFrame:CGRectMake(_margin, CGRectGetMinY(singleFrame), CGRectGetWidth([self bounds]) - 2.0 * _margin, CGRectGetHeight(singleFrame))];
-        return;
+        [_leftColumn setFrame:CGRectMake(_margin, CGRectGetMinY(singleFrame), fullWidth, CGRectGetHeight(singleFrame))];
+    }
+    else if (_leftColumn)
+    {
+        var columnWidth = FLOOR((CGRectGetWidth(bounds) - 3.0 * _margin) / 2.0),
+            leftFrame = [_leftColumn frame],
+            rightFrame = [_rightColumn frame];
+
+        [_leftColumn setFrame:CGRectMake(_margin, CGRectGetMinY(leftFrame), columnWidth, CGRectGetHeight(leftFrame))];
+        [_rightColumn setFrame:CGRectMake(2.0 * _margin + columnWidth, CGRectGetMinY(rightFrame), columnWidth, CGRectGetHeight(rightFrame))];
     }
 
-    var columnWidth = FLOOR((CGRectGetWidth([self bounds]) - 3.0 * _margin) / 2.0),
-        leftFrame = [_leftColumn frame],
-        rightFrame = [_rightColumn frame];
+    if (_bottomView)
+    {
+        var bottomY = CGRectGetMinY([_bottomView frame]);
 
-    [_leftColumn setFrame:CGRectMake(_margin, CGRectGetMinY(leftFrame), columnWidth, CGRectGetHeight(leftFrame))];
-    [_rightColumn setFrame:CGRectMake(2.0 * _margin + columnWidth, CGRectGetMinY(rightFrame), columnWidth, CGRectGetHeight(rightFrame))];
+        [_bottomView setFrame:CGRectMake(_margin, bottomY, fullWidth, MAX(0.0, CGRectGetHeight(bounds) - bottomY - _margin))];
+    }
 }
 
 @end
