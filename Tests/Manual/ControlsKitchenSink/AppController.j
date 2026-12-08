@@ -156,33 +156,183 @@ var KitchenSinkWindowAutosaveName = @"KitchenSinkWindow",
     [fileMenu addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"w"];
     [mainMenu setSubmenu:fileMenu forItem:fileItem];
 
+    /*
+        The Edit and Format menus have the items of the TextEditor application's menus, so a
+        viewer can try every text command here without loading TextEditor. CPMenu enables an
+        item only when some responder implements its action, so an item that stays disabled
+        with a text view focused shows a command that AppKit does not implement yet.
+
+        The font items go to the shared font manager, as in AppKit, where the menu items are
+        connected to the Font Manager object. The font manager then sends changeFont: to the
+        first responder. The other items go to the first responder.
+
+        Use Selection for Find has no key equivalent here, because Command-E is the View menu's
+        Controls Enabled.
+    */
+    var fontManager = [CPFontManager sharedFontManager];
+
+    var addItem = function(aMenu, aTitle, anAction, aKeyEquivalent, aModifierMask, aTag, aTarget)
+    {
+        var item = [aMenu addItemWithTitle:aTitle action:anAction keyEquivalent:aKeyEquivalent || @""];
+
+        if (aModifierMask)
+            [item setKeyEquivalentModifierMask:aModifierMask];
+
+        if (aTag)
+            [item setTag:aTag];
+
+        if (aTarget)
+            [item setTarget:aTarget];
+
+        return item;
+    };
+
+    var addSubmenu = function(aMenu, aTitle)
+    {
+        var item = [aMenu addItemWithTitle:aTitle action:nil keyEquivalent:@""],
+            submenu = [[CPMenu alloc] initWithTitle:aTitle];
+
+        [aMenu setSubmenu:submenu forItem:item];
+
+        return submenu;
+    };
+
+    var addSeparator = function(aMenu)
+    {
+        [aMenu addItem:[CPMenuItem separatorItem]];
+    };
+
     // Edit Menu
     var editItem = [mainMenu insertItemWithTitle:@"Edit" action:nil keyEquivalent:nil atIndex:[mainMenu numberOfItems]],
         editMenu = [[CPMenu alloc] initWithTitle:@"Edit"];
 
-    [editMenu addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
-    [editMenu addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
-    [editMenu addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
-    [editMenu addItemWithTitle:@"Delete" action:@selector(delete:) keyEquivalent:@""];
-    [editMenu addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
-    [editMenu addItemWithTitle:@"Undo" action:@selector(undo:) keyEquivalent:@"z"];
-    [editMenu addItemWithTitle:@"Redo" action:@selector(redo:) keyEquivalent:@"Z"];
+    addItem(editMenu, @"Undo", @selector(undo:), @"z");
+    addItem(editMenu, @"Redo", @selector(redo:), @"Z");
+    addSeparator(editMenu);
+    addItem(editMenu, @"Cut", @selector(cut:), @"x");
+    addItem(editMenu, @"Copy", @selector(copy:), @"c");
+    addItem(editMenu, @"Paste", @selector(paste:), @"v");
+    addItem(editMenu, @"Delete", @selector(delete:));
+    addItem(editMenu, @"Select All", @selector(selectAll:), @"a");
+    addItem(editMenu, @"Insert Lorem Ipsum", @selector(insertLoremIpsum:));
+    addItem(editMenu, @"Insert Table Example", @selector(insertTableExample:));
+    addItem(editMenu, @"Insert Image…", @selector(insertImage:));
+    addItem(editMenu, @"Reset Text Contents", @selector(resetText:));
+    addSeparator(editMenu);
+
+    var findMenu = addSubmenu(editMenu, @"Find");
+    addItem(findMenu, @"Find…", @selector(performFindPanelAction:), @"f", 0, 1);
+    addItem(findMenu, @"Find Next", @selector(performFindPanelAction:), @"g", 0, 2);
+    addItem(findMenu, @"Find Previous", @selector(performFindPanelAction:), @"G", 0, 3);
+    addItem(findMenu, @"Use Selection for Find", @selector(performFindPanelAction:), nil, 0, 7);
+    addItem(findMenu, @"Jump to Selection", @selector(centerSelectionInVisibleArea:), @"j");
+
+    var spellingMenu = addSubmenu(editMenu, @"Spelling and Grammar");
+    addItem(spellingMenu, @"Show Spelling…", @selector(showGuessPanel:), @":");
+    addItem(spellingMenu, @"Check Spelling", @selector(checkSpelling:), @";");
+    addItem(spellingMenu, @"Check Spelling While Typing", @selector(toggleContinuousSpellChecking:));
+    addItem(spellingMenu, @"Check Grammar With Spelling", @selector(toggleGrammarChecking:));
+
+    var substitutionsMenu = addSubmenu(editMenu, @"Substitutions");
+    addItem(substitutionsMenu, @"Smart Copy/Paste", @selector(toggleSmartInsertDelete:));
+    addItem(substitutionsMenu, @"Smart Quotes", @selector(toggleAutomaticQuoteSubstitution:));
+    addItem(substitutionsMenu, @"Smart Links", @selector(toggleAutomaticLinkDetection:));
+
+    var speechMenu = addSubmenu(editMenu, @"Speech");
+    addItem(speechMenu, @"Start Speaking", @selector(startSpeaking:));
+    addItem(speechMenu, @"Stop Speaking", @selector(stopSpeaking:));
+
     [mainMenu setSubmenu:editMenu forItem:editItem];
 
     // Format Menu
     var formatItem = [mainMenu insertItemWithTitle:@"Format" action:nil keyEquivalent:nil atIndex:[mainMenu numberOfItems]],
         formatMenu = [[CPMenu alloc] initWithTitle:@"Format"];
 
-    [formatMenu addItemWithTitle:@"Font Panel" action:@selector(orderFrontFontPanel:) keyEquivalent:@"t"];
-    [formatMenu addItem:[CPMenuItem separatorItem]];
-    [formatMenu addItemWithTitle:@"Bold" action:@selector(bold:) keyEquivalent:@"b"];
-    [formatMenu addItemWithTitle:@"Italic" action:@selector(italic:) keyEquivalent:@"i"];
-    [formatMenu addItemWithTitle:@"Underline" action:@selector(underline:) keyEquivalent:@"u"];
-    [formatMenu addItem:[CPMenuItem separatorItem]];
-    [formatMenu addItemWithTitle:@"Align Left" action:@selector(alignLeft:) keyEquivalent:@"{"];
-    [formatMenu addItemWithTitle:@"Center" action:@selector(alignCenter:) keyEquivalent:@"|"];
-    [formatMenu addItemWithTitle:@"Align Right" action:@selector(alignRight:) keyEquivalent:@"}"];
-    [formatMenu addItemWithTitle:@"Justify" action:@selector(alignJustified:) keyEquivalent:@""];
+    var fontMenu = addSubmenu(formatMenu, @"Font");
+    addItem(fontMenu, @"Show Fonts", @selector(orderFrontFontPanel:), @"t", 0, 0, fontManager);
+    addItem(fontMenu, @"Bold", @selector(addFontTrait:), @"b", 0, CPBoldFontMask, fontManager);
+    addItem(fontMenu, @"Italic", @selector(addFontTrait:), @"i", 0, CPItalicFontMask, fontManager);
+    addItem(fontMenu, @"Underline", @selector(underline:), @"u");
+    addSeparator(fontMenu);
+    addItem(fontMenu, @"Bigger", @selector(modifyFont:), @"+", 0, CPSizeUpFontAction, fontManager);
+    addItem(fontMenu, @"Smaller", @selector(modifyFont:), @"-", 0, CPSizeDownFontAction, fontManager);
+    addSeparator(fontMenu);
+
+    var kernMenu = addSubmenu(fontMenu, @"Kern");
+    addItem(kernMenu, @"Use Default", @selector(useStandardKerning:));
+    addItem(kernMenu, @"Use None", @selector(turnOffKerning:));
+    addItem(kernMenu, @"Tighten", @selector(tightenKerning:));
+    addItem(kernMenu, @"Loosen", @selector(loosenKerning:));
+
+    var ligaturesMenu = addSubmenu(fontMenu, @"Ligatures");
+    addItem(ligaturesMenu, @"Use Default", @selector(useStandardLigatures:));
+    addItem(ligaturesMenu, @"Use None", @selector(turnOffLigatures:));
+    addItem(ligaturesMenu, @"Use All", @selector(useAllLigatures:));
+
+    var baselineMenu = addSubmenu(fontMenu, @"Baseline");
+    addItem(baselineMenu, @"Use Default", @selector(unscript:));
+    addItem(baselineMenu, @"Superscript", @selector(superscript:));
+    addItem(baselineMenu, @"Subscript", @selector(subscript:));
+    addItem(baselineMenu, @"Raise", @selector(raiseBaseline:));
+    addItem(baselineMenu, @"Lower", @selector(lowerBaseline:));
+
+    addSeparator(fontMenu);
+    addItem(fontMenu, @"Show Colors", @selector(orderFrontColorPanel:), @"C", 0, 0, CPApp);
+    addSeparator(fontMenu);
+    addItem(fontMenu, @"Copy Style", @selector(copyFont:), @"c", CPCommandKeyMask | CPAlternateKeyMask);
+    addItem(fontMenu, @"Paste Style", @selector(pasteFont:), @"v", CPCommandKeyMask | CPAlternateKeyMask);
+
+    var textMenu = addSubmenu(formatMenu, @"Text");
+    addItem(textMenu, @"Align Left", @selector(alignLeft:), @"{");
+    addItem(textMenu, @"Center", @selector(alignCenter:), @"|");
+    addItem(textMenu, @"Justify", @selector(alignJustified:));
+    addItem(textMenu, @"Align Right", @selector(alignRight:), @"}");
+    addSeparator(textMenu);
+
+    var directionMenu = addSubmenu(textMenu, @"Writing Direction"),
+        directions = [
+            [@"Paragraph", @selector(makeBaseWritingDirectionNatural:), @selector(makeBaseWritingDirectionLeftToRight:), @selector(makeBaseWritingDirectionRightToLeft:)],
+            [@"Selection", @selector(makeTextWritingDirectionNatural:), @selector(makeTextWritingDirectionLeftToRight:), @selector(makeTextWritingDirectionRightToLeft:)]
+        ];
+
+    for (var i = 0; i < directions.length; i++)
+    {
+        if (i > 0)
+            addSeparator(directionMenu);
+
+        /*
+            AppKit disables a menu item that has no action and no submenu, so these headings
+            are disabled there. CPMenu enables such an item. Here a heading sends an action
+            that no responder implements, so CPMenu disables it.
+        */
+        addItem(directionMenu, directions[i][0], @selector(kitchenSinkMenuHeading:));
+        [addItem(directionMenu, @"Default", directions[i][1]) setIndentationLevel:1];
+        [addItem(directionMenu, @"Left to Right", directions[i][2]) setIndentationLevel:1];
+        [addItem(directionMenu, @"Right to Left", directions[i][3]) setIndentationLevel:1];
+    }
+
+    addSeparator(textMenu);
+    addItem(textMenu, @"Show Ruler", @selector(toggleRuler:));
+    addItem(textMenu, @"Copy Ruler", @selector(copyRuler:), @"c", CPCommandKeyMask | CPControlKeyMask);
+    addItem(textMenu, @"Paste Ruler", @selector(pasteRuler:), @"v", CPCommandKeyMask | CPControlKeyMask);
+
+    var listMenu = addSubmenu(formatMenu, @"List"),
+        listStyles = [
+            [[@"None", 0]],
+            [[@"• Bullet", 1], [@"◦ Circle", 2], [@"▪ Square", 3], [@"⁃ Hyphen", 4]],
+            [[@"1. 2. 3.", 10], [@"a. b. c.", 11], [@"A. B. C.", 12], [@"i. ii. iii.", 13], [@"I. II. III.", 14]],
+            [[@"1. 1.1. 1.1.1.", 20]]
+        ];
+
+    for (var i = 0; i < listStyles.length; i++)
+    {
+        if (i > 0)
+            addSeparator(listMenu);
+
+        for (var j = 0; j < listStyles[i].length; j++)
+            addItem(listMenu, listStyles[i][j][0], @selector(changeTextList:), nil, 0, listStyles[i][j][1]);
+    }
+
     [mainMenu setSubmenu:formatMenu forItem:formatItem];
 
     // View Menu

@@ -50,6 +50,8 @@
 @import "OutlineTabViewController.j"
 @import "BrowserTabViewController.j"
 @import "DatesTabViewController.j"
+@import "LoremIpsum.j"
+@import "TableExample.j"
 
 /*
     The size of a new window. It fits the tab row with room for more tabs, and the tallest tab.
@@ -295,9 +297,65 @@ var KitchenSinkSelectedTabKey           = @"KitchenSinkSelectedTab",
     [self setHUD:!_isHUD];
 }
 
+// --------------------------------------------------------------------------------
+// Edit Menu Actions
+// --------------------------------------------------------------------------------
+
+/*
+    The Edit menu's insert items act on the text view that is the first responder, as in the
+    TextEditor application. They reach this controller through the responder chain, because a
+    text view does not implement them.
+*/
+- (CPTextView)_firstResponderTextView
+{
+    var responder = [[self window] firstResponder];
+
+    return [responder isKindOfClass:[CPTextView class]] ? responder : nil;
+}
+
+- (IBAction)insertLoremIpsum:(id)sender
+{
+    [[self _firstResponderTextView] insertText:[LoremIpsum text]];
+}
+
+- (IBAction)insertTableExample:(id)sender
+{
+    [[self _firstResponderTextView] insertText:[TableExample attributedString]];
+}
+
+/*
+    Reset Text Contents goes to the controller of the selected tab, if it has text to reset.
+*/
+- (id)_selectedTabController
+{
+    var identifier = [[_tabView selectedTabViewItem] identifier],
+        count = [_tabControllers count];
+
+    for (var i = 0; i < count; i++)
+        if ([_tabControllers[i] tabIdentifier] === identifier)
+            return _tabControllers[i];
+
+    return nil;
+}
+
+- (IBAction)resetText:(id)sender
+{
+    [[self _selectedTabController] resetText:sender];
+}
+
 - (BOOL)validateMenuItem:(CPMenuItem)aMenuItem
 {
     var action = [aMenuItem action];
+
+    if (action === @selector(insertLoremIpsum:) || action === @selector(insertTableExample:))
+    {
+        var textView = [self _firstResponderTextView];
+
+        return !!textView && [textView isEditable] && (action === @selector(insertLoremIpsum:) || [textView isRichText]);
+    }
+
+    if (action === @selector(resetText:))
+        return [[self _selectedTabController] respondsToSelector:@selector(resetText:)];
 
     if (action === @selector(toggleControlsEnabled:))
     {
