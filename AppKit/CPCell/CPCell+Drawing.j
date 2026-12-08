@@ -204,6 +204,153 @@ function _CPCellApplyLineBreakMode(anElement, aMode, isSingleLine, truncatesLast
     style.textOverflow = aMode === CPLineBreakByTruncatingTail ? "ellipsis" : "clip";
 }
 
+/*
+    2026-12-08: CSS colours. A theme can give a colour as CSS dictionaries
+    (colorWithCSSDictionary:), as Aristo3 does for bezels: the main
+    dictionary styles the element itself, and the "before" and "after"
+    dictionaries style its ::before and ::after pseudo-elements. A view
+    applies such a colour to its own element with
+    -[CPColor applyCSSColorForView:onDOMElement:styleNode:previousState:],
+    which styles the pseudo-elements through one class and one <style>
+    node per view. A cell element is not a view, and one view holds the
+    elements of several cells, so the cell applies the colour itself:
+    - The main dictionary goes on the element. The values that it replaces
+      are kept on the element and put back before the next colour applies,
+      as the view does, so a property of an earlier colour never stays.
+    - The pseudo-elements get a class of the element's own and a <style>
+      node in the view. A colour without them removes both. Removing the
+      cell's elements removes them too.
+    Implication: each element with a pseudo-element colour adds one <style>
+    node to its view.
+*/
+var CPCellPseudoStyleCount = 0;
+
+/*
+    Puts back the style values that the last CSS colour replaced.
+*/
+function _CPCellRestoreCSSColor(anElement)
+{
+    var previousState = anElement._CPCellCSSPreviousState || [];
+
+    for (var i = previousState.length - 1; i >= 0; i--)
+        anElement.style[previousState[i][0]] = previousState[i][1];
+
+    anElement._CPCellCSSPreviousState = [];
+}
+
+/*
+    Removes the pseudo-element class and <style> node of anElement.
+*/
+function _CPCellRemovePseudoStyle(anElement)
+{
+    var styleNode = anElement._CPCellPseudoStyleNode,
+        className = anElement._CPCellPseudoClassName;
+
+    if (styleNode && styleNode.parentNode)
+        styleNode.parentNode.removeChild(styleNode);
+
+    if (className)
+    {
+        if (anElement.classList)
+            anElement.classList.remove(className);
+        else
+            anElement.className = "";
+    }
+
+    anElement._CPCellPseudoStyleNode = nil;
+    anElement._CPCellPseudoClassName = nil;
+    anElement._CPCellPseudoStyleText = nil;
+}
+
+/*
+    Returns the CSS rule for one pseudo-element of aClassName.
+*/
+function _CPCellPseudoStyleRule(aClassName, aPseudoElement, aDictionary)
+{
+    var rule = "." + aClassName + "::" + aPseudoElement + " { ";
+
+    [aDictionary enumerateKeysAndObjectsUsingBlock:function(aKey, aValue, stop)
+    {
+        rule += aKey + ": " + _CPCSSValueString(aValue) + "; ";
+    }];
+
+    return rule + "} ";
+}
+
+/*
+    Applies the CSS-dictionary colour aColor to anElement, which belongs to
+    aView.
+*/
+function _CPCellApplyCSSColor(anElement, aColor, aView)
+{
+    _CPCellRestoreCSSColor(anElement);
+
+    var previousState = anElement._CPCellCSSPreviousState;
+
+    [[aColor cssDictionary] enumerateKeysAndObjectsUsingBlock:function(aKey, aValue, stop)
+    {
+        previousState.push([aKey, anElement.style[aKey]]);
+        anElement.style[aKey] = _CPCSSValueString(aValue);
+    }];
+
+    var beforeDictionary = [aColor cssBeforeDictionary],
+        afterDictionary = [aColor cssAfterDictionary];
+
+    if (![beforeDictionary count] && ![afterDictionary count])
+    {
+        _CPCellRemovePseudoStyle(anElement);
+        return;
+    }
+
+    var className = anElement._CPCellPseudoClassName || ("CPCellPseudo" + (++CPCellPseudoStyleCount)),
+        styleText = "";
+
+    if ([beforeDictionary count])
+        styleText += _CPCellPseudoStyleRule(className, "before", beforeDictionary);
+
+    if ([afterDictionary count])
+        styleText += _CPCellPseudoStyleRule(className, "after", afterDictionary);
+
+    anElement._CPCellPseudoClassName = className;
+    anElement._CPCellPseudoStyleText = styleText;
+
+    if (anElement.classList)
+        anElement.classList.add(className);
+    else
+        anElement.className = className;
+
+    var parentElement = aView._DOMElement;
+
+    if (!CPDOMAvailable || !parentElement)
+        return;
+
+    var styleNode = anElement._CPCellPseudoStyleNode;
+
+    if (!styleNode)
+    {
+        styleNode = document.createElement("style");
+        parentElement.insertBefore(styleNode, parentElement.firstChild);
+        anElement._CPCellPseudoStyleNode = styleNode;
+    }
+
+    styleNode.textContent = styleText;
+}
+
+/*
+    Applies the plain colour aColor to anElement as its background (a
+    bezel) or as a one-point border.
+*/
+function _CPCellApplyPlainColor(anElement, aColor, asBezel)
+{
+    _CPCellRestoreCSSColor(anElement);
+    _CPCellRemovePseudoStyle(anElement);
+
+    var cssString = [aColor cssString];
+
+    anElement.style.background = asBezel ? cssString : "";
+    anElement.style.border = asBezel ? "" : "1px solid " + cssString;
+}
+
 function _CPCellCSSTextAlign(anAlignment)
 {
     switch (anAlignment)
@@ -317,6 +464,8 @@ function _CPCellCSSTextAlign(anAlignment)
 
         var element = elementsForCell[name];
 
+        _CPCellRemovePseudoStyle(element);
+
         if (CPDOMAvailable && element.parentNode)
             element.parentNode.removeChild(element);
     }
@@ -350,13 +499,28 @@ function _CPCellCSSTextAlign(anAlignment)
 
     [self setControlView:aView];
 
-    var cell = self;
+    /*
+        2026-12-08: Named colours, in the theme values and in CSS
+        dictionaries, resolve in the current drawing appearance. The cell
+        draws in the appearance and theme of the view, as a view does in
+        its own layout (_CPViewBeginDrawing), so it matches the view also
+        when it is drawn outside the view's layout.
+    */
+    var cell = self,
+        previousDrawingValues = _CPViewBeginDrawing(aView);
 
-    [self _performWithActiveView:aView function:function()
+    try
     {
-        [cell _drawBorderWithFrame:aFrame inView:aView];
-        [cell drawInteriorWithFrame:aFrame inView:aView];
-    }];
+        [self _performWithActiveView:aView function:function()
+        {
+            [cell _drawBorderWithFrame:aFrame inView:aView];
+            [cell drawInteriorWithFrame:aFrame inView:aView];
+        }];
+    }
+    finally
+    {
+        _CPViewEndDrawing(previousDrawingValues);
+    }
 }
 
 /*!
@@ -370,28 +534,42 @@ function _CPCellCSSTextAlign(anAlignment)
     if (!aView)
         return;
 
-    var cell = self;
+    /*
+        2026-12-08: A control can call this method without
+        -drawWithFrame:inView: (AppKit's -[NSControl drawCellInside:] does),
+        so it also draws in the appearance and theme of the view. The two
+        nest safely.
+    */
+    var cell = self,
+        previousDrawingValues = _CPViewBeginDrawing(aView);
 
-    [self _performWithActiveView:aView function:function()
+    try
     {
-        var type = [cell type];
+        [self _performWithActiveView:aView function:function()
+        {
+            var type = [cell type];
 
-        /*
-            2026-12-08: While a field editor edits the text, the editor
-            draws it over the title rectangle. The cell hides its own title
-            in that view, where it would show through an editor without a
-            background. Other views that draw the cell still show it.
-        */
-        if (type === CPTextCellType && ![cell _isEditingTextInView:aView])
-            [cell _drawTitleWithFrame:[cell titleRectForBounds:aFrame] inView:aView];
-        else
-            _CPCellHideElement([aView _cellDrawingElement:@"title" forCell:cell]);
+            /*
+                2026-12-08: While a field editor edits the text, the editor
+                draws it over the title rectangle. The cell hides its own title
+                in that view, where it would show through an editor without a
+                background. Other views that draw the cell still show it.
+            */
+            if (type === CPTextCellType && ![cell _isEditingTextInView:aView])
+                [cell _drawTitleWithFrame:[cell titleRectForBounds:aFrame] inView:aView];
+            else
+                _CPCellHideElement([aView _cellDrawingElement:@"title" forCell:cell]);
 
-        if (type === CPImageCellType)
-            [cell _drawImageWithFrame:[cell imageRectForBounds:aFrame] inView:aView];
-        else
-            _CPCellHideElement([aView _cellDrawingElement:@"image" forCell:cell]);
-    }];
+            if (type === CPImageCellType)
+                [cell _drawImageWithFrame:[cell imageRectForBounds:aFrame] inView:aView];
+            else
+                _CPCellHideElement([aView _cellDrawingElement:@"image" forCell:cell]);
+        }];
+    }
+    finally
+    {
+        _CPViewEndDrawing(previousDrawingValues);
+    }
 }
 
 /*
@@ -416,21 +594,29 @@ function _CPCellCSSTextAlign(anAlignment)
         return;
     }
 
-    var element = [aView _cellDrawingElement:@"border" forCell:self tagName:@"div"],
-        cssString = [color cssString];
+    var element = [aView _cellDrawingElement:@"border" forCell:self tagName:@"div"];
 
+    /*
+        2026-12-08: The values that the last CSS colour replaced go back
+        before the frame is set. A dictionary that set a frame property
+        would otherwise get the frame of its own drawing back, which is
+        stale; this way the current frame always wins.
+    */
+    _CPCellRestoreCSSColor(element);
     _CPCellSetElementFrame(element, aFrame);
 
-    if (isBezeled)
+    if ([color isCSSBased])
     {
+        /*
+            The CSS dictionary gives the whole look, border included, so
+            the plain background and border of an earlier colour go first.
+        */
+        element.style.background = "";
         element.style.border = "";
-        element.style.background = cssString;
+        _CPCellApplyCSSColor(element, color, aView);
     }
     else
-    {
-        element.style.background = "";
-        element.style.border = "1px solid " + cssString;
-    }
+        _CPCellApplyPlainColor(element, color, isBezeled);
 }
 
 /*

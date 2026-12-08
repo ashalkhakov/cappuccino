@@ -10,6 +10,7 @@
 @import <AppKit/AppKit.j>
 
 @class _CPCellDrawingTestView
+@class _CPCellDrawingTestAppearanceCell
 
 @implementation CPCellDrawingTest : OJTestCase
 {
@@ -417,6 +418,167 @@
     [self assert:@"none" equals:[view _cellDrawingElement:@"border" forCell:cell].style.display];
 }
 
+- (void)testACSSBezelColourStylesTheElement
+{
+    var cell = [[CPCell alloc] initTextCell:@"Title"],
+        frame = CGRectMake(0.0, 0.0, 100.0, 20.0);
+
+    [view setValue:[CPColor colorWithCSSDictionary:@{ @"background-color": @"red", @"border-radius": @"3px" }] forThemeAttribute:@"bezel-color"];
+    [cell setBezeled:YES];
+    [cell drawWithFrame:frame inView:view];
+
+    var border = [view _cellDrawingElement:@"border" forCell:cell];
+
+    [self assertElement:border frame:frame];
+    [self assert:@"red" equals:border.style["background-color"]];
+    [self assert:@"3px" equals:border.style["border-radius"]];
+}
+
+- (void)testANewCSSColourPutsBackTheValuesOfTheLastOne
+{
+    var cell = [[CPCell alloc] initTextCell:@"Title"],
+        frame = CGRectMake(0.0, 0.0, 100.0, 20.0);
+
+    [view setValue:[CPColor colorWithCSSDictionary:@{ @"background-color": @"red", @"border-radius": @"3px" }] forThemeAttribute:@"bezel-color"];
+    [cell setBezeled:YES];
+    [cell drawWithFrame:frame inView:view];
+
+    [view setValue:[CPColor colorWithCSSDictionary:@{ @"background-color": @"blue" }] forThemeAttribute:@"bezel-color"];
+    [cell drawWithFrame:frame inView:view];
+
+    var style = [view _cellDrawingElement:@"border" forCell:cell].style;
+
+    [self assert:@"blue" equals:style["background-color"]];
+    [self assertFalse:!!style["border-radius"]];
+}
+
+- (void)testAPlainColourAfterACSSColourPutsBackTheCSSValues
+{
+    var cell = [[CPCell alloc] initTextCell:@"Title"],
+        frame = CGRectMake(0.0, 0.0, 100.0, 20.0),
+        plainColor = [CPColor greenColor];
+
+    [view setValue:[CPColor colorWithCSSDictionary:@{ @"background-color": @"red", @"border-radius": @"3px" }] forThemeAttribute:@"bezel-color"];
+    [cell setBezeled:YES];
+    [cell drawWithFrame:frame inView:view];
+
+    [view setValue:plainColor forThemeAttribute:@"bezel-color"];
+    [cell drawWithFrame:frame inView:view];
+
+    var style = [view _cellDrawingElement:@"border" forCell:cell].style;
+
+    [self assert:[plainColor cssString] equals:style.background];
+    [self assertFalse:!!style["background-color"]];
+    [self assertFalse:!!style["border-radius"]];
+}
+
+- (void)testACSSBorderColourStylesTheElement
+{
+    var cell = [[CPCell alloc] initTextCell:@"Title"];
+
+    [view setValue:[CPColor colorWithCSSDictionary:@{ @"border": @"2px dashed black" }] forThemeAttribute:@"border-color"];
+    [cell setBordered:YES];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 100.0, 20.0) inView:view];
+
+    var style = [view _cellDrawingElement:@"border" forCell:cell].style;
+
+    [self assert:@"2px dashed black" equals:style["border"]];
+}
+
+- (void)testPseudoElementsGetAClassOfTheElementsOwn
+{
+    var cell = [[CPCell alloc] initTextCell:@"Title"],
+        frame = CGRectMake(0.0, 0.0, 100.0, 20.0),
+        color = [CPColor colorWithCSSDictionary:@{ @"background-color": @"red" }
+                               beforeDictionary:@{ @"content": @"''", @"width": @"4px" }
+                                afterDictionary:nil];
+
+    [view setValue:color forThemeAttribute:@"bezel-color"];
+    [cell setBezeled:YES];
+    [cell drawWithFrame:frame inView:view];
+
+    var border = [view _cellDrawingElement:@"border" forCell:cell],
+        className = border._CPCellPseudoClassName;
+
+    [self assertTrue:className.indexOf("CPCellPseudo") === 0];
+    [self assert:className equals:border.className];
+    [self assertTrue:border._CPCellPseudoStyleText.indexOf("." + className + "::before { ") === 0];
+    [self assertTrue:border._CPCellPseudoStyleText.indexOf("width: 4px; ") > 0];
+
+    [cell drawWithFrame:frame inView:view];
+
+    [self assert:className equals:border._CPCellPseudoClassName];
+
+    [view setValue:[CPColor colorWithCSSDictionary:@{ @"background-color": @"blue" }] forThemeAttribute:@"bezel-color"];
+    [cell drawWithFrame:frame inView:view];
+
+    [self assertNull:border._CPCellPseudoClassName];
+    [self assertNull:border._CPCellPseudoStyleText];
+    [self assert:@"" equals:border.className];
+}
+
+- (void)testTwoCellsGetDifferentPseudoElementClasses
+{
+    var first = [[CPCell alloc] initTextCell:@"First"],
+        second = [[CPCell alloc] initTextCell:@"Second"],
+        color = [CPColor colorWithCSSDictionary:@{} beforeDictionary:@{ @"content": @"''" } afterDictionary:nil];
+
+    [view setValue:color forThemeAttribute:@"bezel-color"];
+    [first setBezeled:YES];
+    [second setBezeled:YES];
+    [first drawWithFrame:CGRectMake(0.0, 0.0, 50.0, 20.0) inView:view];
+    [second drawWithFrame:CGRectMake(50.0, 0.0, 50.0, 20.0) inView:view];
+
+    [self assert:[view _cellDrawingElement:@"border" forCell:first]._CPCellPseudoClassName
+        notEqual:[view _cellDrawingElement:@"border" forCell:second]._CPCellPseudoClassName];
+}
+
+- (void)testRemovingTheElementsRemovesThePseudoElementStyle
+{
+    var cell = [[CPCell alloc] initTextCell:@"Title"],
+        color = [CPColor colorWithCSSDictionary:@{} beforeDictionary:@{ @"content": @"''" } afterDictionary:nil];
+
+    [view setValue:color forThemeAttribute:@"bezel-color"];
+    [cell setBezeled:YES];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 100.0, 20.0) inView:view];
+
+    var border = [view _cellDrawingElement:@"border" forCell:cell];
+
+    [view _removeCellDrawingElementsForCell:cell];
+
+    [self assertNull:border._CPCellPseudoClassName];
+    [self assertNull:border._CPCellPseudoStyleText];
+}
+
+- (void)testTheCurrentFrameWinsOverACSSFrameValue
+{
+    var cell = [[CPCell alloc] initTextCell:@"Title"];
+
+    [view setValue:[CPColor colorWithCSSDictionary:@{ @"width": @"10px" }] forThemeAttribute:@"bezel-color"];
+    [cell setBezeled:YES];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 100.0, 20.0) inView:view];
+
+    var style = [view _cellDrawingElement:@"border" forCell:cell].style;
+
+    [self assert:@"10px" equals:style["width"]];
+
+    [view setValue:[CPColor colorWithCSSDictionary:@{ @"background-color": @"blue" }] forThemeAttribute:@"bezel-color"];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 150.0, 20.0) inView:view];
+
+    [self assert:@"150px" equals:style.width];
+}
+
+- (void)testTheInteriorDrawsInTheAppearanceOfTheView
+{
+    var cell = [[_CPCellDrawingTestAppearanceCell alloc] initTextCell:@"Title"];
+
+    [view setAppearance:[CPAppearance appearanceNamed:CPAppearanceNameDarkAqua]];
+    [cell drawInteriorWithFrame:CGRectMake(0.0, 0.0, 100.0, 20.0) inView:view];
+
+    [self assert:CPAppearanceNameDarkAqua equals:[cell drawingAppearanceName]];
+    [self assert:CPAppearanceNameDarkAqua notEqual:[[CPAppearance currentDrawingAppearance] name]];
+}
+
 - (void)testAnImageCellDrawsItsImageCentred
 {
     var image = [self image],
@@ -660,6 +822,28 @@
     _layoutRequests = (_layoutRequests || 0) + 1;
 
     [super setNeedsLayout];
+}
+
+@end
+
+/*
+    A cell that records the drawing appearance in which it draws its title.
+*/
+@implementation _CPCellDrawingTestAppearanceCell : CPCell
+{
+    CPString _drawingAppearanceName;
+}
+
+- (CPString)drawingAppearanceName
+{
+    return _drawingAppearanceName;
+}
+
+- (void)_drawTitleWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    _drawingAppearanceName = [[CPAppearance currentDrawingAppearance] name];
+
+    [super _drawTitleWithFrame:aFrame inView:aView];
 }
 
 @end
