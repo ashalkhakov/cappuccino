@@ -46,7 +46,7 @@
 @import "ColorWellsTabViewController.j"
 @import "SegmentedTabViewController.j"
 @import "SizesTabViewController.j"
-@import "DataRulesTabViewController.j"
+@import "FilteringTabViewController.j"
 @import "OutlineTabViewController.j"
 @import "BrowserTabViewController.j"
 @import "DatesTabViewController.j"
@@ -147,7 +147,7 @@ var KitchenSinkSelectedTabKey           = @"KitchenSinkSelectedTab",
         [[ColorWellsTabViewController alloc] init],
         [[SegmentedTabViewController alloc] init],
         [[SizesTabViewController alloc] init],
-        [[DataRulesTabViewController alloc] init],
+        [[FilteringTabViewController alloc] init],
         [[OutlineTabViewController alloc] init],
         [[BrowserTabViewController alloc] init],
         [[DatesTabViewController alloc] init]
