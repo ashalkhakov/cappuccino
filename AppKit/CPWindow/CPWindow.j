@@ -4842,6 +4842,12 @@ var interpolate = function(fromValue, toValue, progress)
 
     for (var i = 0; i < trackingAreas.length; i++)
         [self _removeTrackingArea:trackingAreas[i]];
+
+    /*
+        2026-12-08: The view leaves the window with all its tracking areas. -_removeTrackingArea:
+        keeps a view while it has other areas, so the view is removed here.
+    */
+    [_trackingAreaViews removeObjectIdenticalTo:aView];
 }
 
 - (void)_addTrackingArea:(CPTrackingArea)trackingArea
@@ -4863,9 +4869,23 @@ var interpolate = function(fromValue, toValue, progress)
 
     [self _purgeTrackingArea:trackingArea];
 
-    var trackingAreaView = [trackingArea view];
+    /*
+        2026-12-08: Problem: removing one tracking area of a view removed the view from
+        _trackingAreaViews, so the view's other tracking areas stopped getting events. A view
+        with a cursor rectangle and a tracking area of its own lost the second when the first
+        was discarded. Cause: the view was removed without a check for its other areas. The
+        view now stays while it has another area. -[CPView _removeTrackingArea:] calls this
+        method before it removes the area from the view, so the view's areas still include it.
+    */
+    var trackingAreaView = [trackingArea view],
+        viewTrackingAreas = [trackingAreaView trackingAreas],
+        hasOtherTrackingArea = NO;
 
-    [_trackingAreaViews removeObjectIdenticalTo:trackingAreaView];
+    for (var i = 0; i < viewTrackingAreas.length && !hasOtherTrackingArea; i++)
+        hasOtherTrackingArea = viewTrackingAreas[i] !== trackingArea;
+
+    if (!hasOtherTrackingArea)
+        [_trackingAreaViews removeObjectIdenticalTo:trackingAreaView];
 }
 
 - (void)_insertTrackingArea:(CPTrackingArea)trackingArea assumeInside:(BOOL)assumeInside
@@ -4900,7 +4920,23 @@ var interpolate = function(fromValue, toValue, progress)
     else
     {
         [_previousMouseEnteredStack removeObjectIdenticalTo:trackingArea];
-        [_previousCursorUpdateStack removeObjectIdenticalTo:trackingArea];
+
+        /*
+            2026-12-08: Problem: when the area that had set the cursor was removed between
+            events, another area under the pointer did not set the cursor again; the old cursor
+            stayed until the pointer left and came back. Cause: _activeCursorTrackingArea kept
+            the removed area, and the remaining areas were still in the previous cursor-update
+            stack, so the next event saw nothing new. The window now forgets both, so the next
+            pointer event treats every area under the pointer as new and the frontmost one sets
+            the cursor.
+        */
+        if (trackingArea === _activeCursorTrackingArea)
+        {
+            _activeCursorTrackingArea = nil;
+            _previousCursorUpdateStack = [];
+        }
+        else
+            [_previousCursorUpdateStack removeObjectIdenticalTo:trackingArea];
     }
 }
 

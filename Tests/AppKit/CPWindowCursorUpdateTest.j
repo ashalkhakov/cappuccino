@@ -91,6 +91,56 @@ var CursorUpdateTestUpdatedAreas = [];
     [[CPApplication sharedApplication] sendEvent:anEvent];
 }
 
+- (void)testRemovingOneTrackingAreaKeepsTheOthersOfTheView
+{
+    var view = [[_CursorUpdateTestView alloc] initWithFrame:CGRectMake(10.0, 10.0, 100.0, 100.0)];
+
+    [[window contentView] addSubview:view];
+
+    var first = [view addCursorAreaNamed:@"first"];
+
+    [view addCursorAreaNamed:@"second"];
+    [view removeTrackingArea:first];
+
+    [self moveMouseToPoint:CGPointMake(50.0, 50.0)];
+
+    [self assert:[@"second"] equals:CursorUpdateTestUpdatedAreas];
+}
+
+- (void)testRemovingTheAreaThatSetTheCursorLetsTheOthersSetItAgain
+{
+    var view = [[_CursorUpdateTestView alloc] initWithFrame:CGRectMake(10.0, 10.0, 100.0, 100.0)];
+
+    [[window contentView] addSubview:view];
+
+    var first = [view addCursorAreaNamed:@"first"];
+
+    [view addCursorAreaNamed:@"second"];
+
+    [self moveMouseToPoint:CGPointMake(50.0, 50.0)];
+    [self assert:[@"first"] equals:CursorUpdateTestUpdatedAreas];
+
+    [view removeTrackingArea:first];
+    [self moveMouseToPoint:CGPointMake(55.0, 55.0)];
+
+    [self assert:[@"first", @"second"] equals:CursorUpdateTestUpdatedAreas];
+}
+
+- (void)testAViewThatLeavesTheWindowGetsNoMoreEvents
+{
+    var view = [[_CursorUpdateTestView alloc] initWithFrame:CGRectMake(10.0, 10.0, 100.0, 100.0)];
+
+    [[window contentView] addSubview:view];
+    [view addCursorAreaNamed:@"first"];
+    [view addCursorAreaNamed:@"second"];
+    [view removeFromSuperview];
+
+    [self moveMouseToPoint:CGPointMake(50.0, 50.0)];
+
+    [self assert:[] equals:CursorUpdateTestUpdatedAreas];
+    [self assertFalse:[window._trackingAreaViews containsObjectIdenticalTo:view]];
+}
+
 - (void)testTheTopSiblingTakesTheCursorInTheContentView
 {
     var lowerView = [[_CursorUpdateTestView alloc] initWithFrame:CGRectMake(10.0, 10.0, 100.0, 100.0)],
