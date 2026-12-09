@@ -107,10 +107,19 @@ var CPTabViewDidSelectTabViewItemSelector           = 1 << 1,
 
 - (void)_init
 {
+    /*
+        2026-12-09: The tab view keeps its items itself and shows them through
+        _tabs with the segment methods only: label, image, width, tag,
+        enabled state and selection (-_synchronizeTabs). Earlier, the items
+        were the segment objects of the segmented control, which depended on
+        its internal storage of segments.
+    */
+    _items = [];
+
     _tabs = [[_CPSegmentedControl alloc] initWithFrame:CGRectMakeZero()];
     [_tabs setTabView:self];
     [_tabs setHitTests:NO];
-    [_tabs setSegments:[CPArray array]];
+    [_tabs setSegmentCount:0];
     [_tabs setAction:@selector(_reflectSelectedTab:)];
     [_tabs setTarget:self];
 
@@ -130,7 +139,56 @@ var CPTabViewDidSelectTabViewItemSelector           = 1 << 1,
 
 - (CPArray)items
 {
-    return [_tabs segments];
+    return _items;
+}
+
+/*
+    Makes the segments of _tabs show the items: one segment for each item,
+    with its label, image, width, tag and enabled state, and the selected
+    item's segment selected.
+*/
+- (void)_synchronizeTabs
+{
+    var count = [_items count];
+
+    [_tabs setSegmentCount:count];
+
+    for (var i = 0; i < count; i++)
+        [self _synchronizeTabAtIndex:i];
+
+    [self _reflectSelectionInTabs];
+}
+
+/*
+    Makes the segment at anIndex show the item at anIndex.
+*/
+- (void)_synchronizeTabAtIndex:(CPInteger)anIndex
+{
+    var item = _items[anIndex];
+
+    [_tabs setLabel:[item label] forSegment:anIndex];
+    [_tabs setImage:[item image] forSegment:anIndex];
+    [_tabs setWidth:[item width] forSegment:anIndex];
+    [_tabs setTag:[item tag] forSegment:anIndex];
+    [_tabs setEnabled:[item enabled] forSegment:anIndex];
+}
+
+/*
+    Selects the segment of the selected item, or no segment, and sets the
+    selected flag of each item.
+
+    2026-12-09: Each item's selected flag tells whether it is the selected
+    item. The segmented control set it while the items were its segment
+    objects; the tab view now sets it itself.
+*/
+- (void)_reflectSelectionInTabs
+{
+    var selectedIndex = _selectedTabViewItem ? [_items indexOfObjectIdenticalTo:_selectedTabViewItem] : CPNotFound;
+
+    [_tabs setSelectedSegment:selectedIndex];
+
+    for (var i = 0, count = [_items count]; i < count; i++)
+        [_items[i] setSelected:(i === selectedIndex)];
 }
 
 // Adding and Removing Tabs
@@ -157,8 +215,9 @@ var CPTabViewDidSelectTabViewItemSelector           = 1 << 1,
 {
     var prevItemsCount = [self numberOfTabViewItems];
 
-    [_tabs insertSegments:tabViewItems atIndexes:indexes];
+    [_items insertObjects:tabViewItems atIndexes:indexes];
     [tabViewItems makeObjectsPerformSelector:@selector(_setTabView:) withObject:self];
+    [self _synchronizeTabs];
 
     [self tileWithChangedItem:[tabViewItems firstObject]];
     [self _reverseSetContent];
@@ -181,8 +240,10 @@ var CPTabViewDidSelectTabViewItemSelector           = 1 << 1,
     if (idx == CPNotFound)
         return;
 
-    [_tabs removeSegmentsAtIndexes:[CPIndexSet indexSetWithIndex:idx]];
+    [_items removeObjectAtIndex:idx];
     [aTabViewItem _setTabView:nil];
+    [aTabViewItem setSelected:NO];
+    [self _synchronizeTabs];
 
     [self tileWithChangedItem:nil];
     [self _didRemoveTabViewItem:aTabViewItem atIndex:idx];
@@ -371,8 +432,8 @@ var CPTabViewDidSelectTabViewItemSelector           = 1 << 1,
 
     [self _sendDelegateWillSelectTabViewItem:aTabViewItem];
 
-    [_tabs setSelectedSegment:anIndex];
     _selectedTabViewItem = aTabViewItem;
+    [self _reflectSelectionInTabs];
     [self _loadTabViewItem:aTabViewItem];
 
     [self _sendDelegateDidSelectTabViewItem:aTabViewItem];
@@ -477,6 +538,10 @@ var CPTabViewDidSelectTabViewItemSelector           = 1 << 1,
 - (void)tileWithChangedItem:(CPTabViewItem)aTabViewItem
 {
     var segment = aTabViewItem ? [self indexOfTabViewItem:aTabViewItem] : 0;
+
+    if (aTabViewItem && segment !== CPNotFound)
+        [self _synchronizeTabAtIndex:segment];
+
     [_tabs tileWithChangedSegment:segment];
 
     [self setNeedsLayout];
@@ -662,17 +727,15 @@ var CPTabViewDidSelectTabViewItemSelector           = 1 << 1,
 
 - (void)setItems:(CPArray)tabViewItems
 {
-    if ([tabViewItems isEqualToArray:[_tabs segments]])
+    if ([tabViewItems isEqualToArray:_items])
         return;
 
-    [[self items] makeObjectsPerformSelector:@selector(_setTabView:) withObject:nil];
-    [_tabs setSegments:tabViewItems];
-    [tabViewItems makeObjectsPerformSelector:@selector(_setTabView:) withObject:self];
+    [_items makeObjectsPerformSelector:@selector(_setTabView:) withObject:nil];
+    _items = [tabViewItems mutableCopy];
+    [_items makeObjectsPerformSelector:@selector(_setTabView:) withObject:self];
 
+    [self _synchronizeTabs];
     [self tileWithChangedItem:nil];
-
-    // Update the selection because setSegments: did remove all previous segments AND the selection.
-    [_tabs setSelectedSegment:[self indexOfTabViewItem:_selectedTabViewItem]];
 
     // should we send delegate methods in bindings mode ?
     //[self _delegateTabViewDidChangeNumberOfTabViewItems:self];
@@ -680,8 +743,8 @@ var CPTabViewDidSelectTabViewItemSelector           = 1 << 1,
 
 - (void)_deselectAll
 {
-    [_tabs setSelectedSegment:-1];
     _selectedTabViewItem = nil;
+    [self _reflectSelectionInTabs];
 }
 
 - (void)_displayPlaceholder:(CPString)aPlaceholder
@@ -893,8 +956,7 @@ var CPTabViewItemsKey               = "CPTabViewItemsKey",
     [super encodeWithCoder:aCoder];
     [self setSubviews:subviews];
 
-    // nib2cib stores its items in _items. Otherwise the items are the segments of _tabs.
-    [aCoder encodeObject:_items || [self items] forKey:CPTabViewItemsKey];
+    [aCoder encodeObject:_items forKey:CPTabViewItemsKey];
 
     [aCoder encodeConditionalObject:_selectedTabViewItem forKey:CPTabViewSelectedItemKey];
 
@@ -1016,6 +1078,24 @@ var CPTabViewItemsKey               = "CPTabViewItemsKey",
 @implementation _CPSegmentedControl : CPSegmentedControl
 {
     CPTabView   _tabView        @accessors(property=tabView);
+
+    /*
+        2026-12-09: The tab under a press while the tab view tracks, or
+        CPNotFound. The control keeps it itself and uses only the segment
+        methods of CPSegmentedControl; earlier it used the superclass's
+        private tracking and selection variables.
+    */
+    CPInteger   _trackedTab;
+}
+
+- (id)initWithFrame:(CGRect)aFrame
+{
+    self = [super initWithFrame:aFrame];
+
+    if (self)
+        _trackedTab = CPNotFound;
+
+    return self;
 }
 
 - (void)trackSegment:(CPEvent)anEvent
@@ -1028,20 +1108,19 @@ var CPTabViewItemsKey               = "CPTabViewItemsKey",
     {
         case CPLeftMouseUp:
 
-            if (_trackingSegment === CPNotFound)
+            if (_trackedTab === CPNotFound)
                 return;
 
-            if ((_trackingSegment !== _selectedSegment) &&
-                [_tabView _sendDelegateShouldSelectTabViewItem:[_tabView tabViewItemAtIndex:_trackingSegment]])
+            if ((_trackedTab !== [self selectedSegment]) &&
+                [_tabView _sendDelegateShouldSelectTabViewItem:[_tabView tabViewItemAtIndex:_trackedTab]])
             {
-                [self setSelected:YES forSegment:_trackingSegment];
-                _selectedSegment = _trackingSegment;
+                [self setSelectedSegment:_trackedTab];
                 [self sendAction:[self action] to:[self target]];
             }
 
-            [self drawSegmentBezel:_trackingSegment highlight:NO];
+            [self drawSegmentBezel:_trackedTab highlight:NO];
 
-            _trackingSegment = CPNotFound;
+            _trackedTab = CPNotFound;
 
             return;
 
@@ -1049,23 +1128,23 @@ var CPTabViewItemsKey               = "CPTabViewItemsKey",
 
             if (currentSegment > CPNotFound)
             {
-                _trackingSegment = currentSegment;
-                [self drawSegmentBezel:_trackingSegment highlight:YES];
+                _trackedTab = currentSegment;
+                [self drawSegmentBezel:_trackedTab highlight:YES];
             }
 
             break;
 
         case CPLeftMouseDragged:
 
-            if (_trackingSegment !== currentSegment)
+            if (_trackedTab !== currentSegment)
             {
-                if (_trackingSegment > CPNotFound)
-                    [self drawSegmentBezel:_trackingSegment highlight:NO];
+                if (_trackedTab > CPNotFound)
+                    [self drawSegmentBezel:_trackedTab highlight:NO];
 
-                _trackingSegment = currentSegment;
+                _trackedTab = currentSegment;
 
-                if (_trackingSegment > CPNotFound)
-                    [self drawSegmentBezel:_trackingSegment highlight:YES];
+                if (_trackedTab > CPNotFound)
+                    [self drawSegmentBezel:_trackedTab highlight:YES];
             }
 
             break;
@@ -1075,4 +1154,3 @@ var CPTabViewItemsKey               = "CPTabViewItemsKey",
 }
 
 @end
-

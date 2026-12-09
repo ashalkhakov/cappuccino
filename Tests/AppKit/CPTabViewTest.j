@@ -162,4 +162,52 @@
     [self assert:_tabItem1 same:[_tabView selectedTabViewItem]];
 }
 
+// MARK: - Tabs
+
+- (void)testTheTabsShowTheItemsWithoutHoldingThem
+{
+    var tabs = [_tabView tabs];
+
+    [self assert:[_tabItem1, _tabItem2] equals:[_tabView tabViewItems]];
+    [self assert:2 equals:[tabs segmentCount]];
+    [self assert:@"Item A" equals:[tabs labelForSegment:0]];
+    [self assert:@"Item B" equals:[tabs labelForSegment:1]];
+}
+
+- (void)testChangingALabelChangesItsTab
+{
+    [_tabItem2 setLabel:@"Renamed"];
+
+    [self assert:@"Renamed" equals:[[_tabView tabs] labelForSegment:1]];
+}
+
+- (void)testInsertingBeforeTheSelectedItemKeepsItsTabSelected
+{
+    var item = [[CPTabViewItem alloc] initWithIdentifier:@"id3"];
+
+    [item setLabel:@"Item C"];
+    [_tabView selectTabViewItem:_tabItem2];
+    [_tabView insertTabViewItem:item atIndex:0];
+
+    var tabs = [_tabView tabs];
+
+    [self assert:@"Item C" equals:[tabs labelForSegment:0]];
+    [self assert:2 equals:[tabs selectedSegment]];
+    [self assertTrue:[_tabItem2 selected]];
+    [self assertFalse:[_tabItem1 selected]];
+    [self assertFalse:[item selected]];
+}
+
+- (void)testRemovingAnItemRemovesItsTab
+{
+    [_tabView removeTabViewItem:_tabItem1];
+
+    var tabs = [_tabView tabs];
+
+    [self assert:1 equals:[tabs segmentCount]];
+    [self assert:@"Item B" equals:[tabs labelForSegment:0]];
+    [self assert:0 equals:[tabs selectedSegment]];
+    [self assertFalse:[_tabItem1 selected]];
+}
+
 @end
