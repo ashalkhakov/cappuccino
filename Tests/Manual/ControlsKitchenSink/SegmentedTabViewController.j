@@ -674,7 +674,8 @@ var SegmentedTabMargin          = 15.0,
 
     The caption's value binding is bound to selectionCaption, which depends on
     inspectedSelection. It also depends on what part of the control is visible, which changes when
-    the user scrolls or the control changes width. Those changes are not key-value observable, so
+    the user scrolls, when the window resizes the scroll view, or when the control changes width.
+    Those changes are not key-value observable, so
     the controller announces a change of selectionCaption itself (_selectionCaptionDidChange).
 */
 - (void)_bindInspectedSelection
@@ -686,10 +687,19 @@ var SegmentedTabMargin          = 15.0,
 
     var clipView = [_inspectedScrollView contentView];
 
+    /*
+        Scrolling moves the clip view's bounds; resizing the window changes its frame. Either
+        changes which segments are in view.
+    */
     [clipView setPostsBoundsChangedNotifications:YES];
+    [clipView setPostsFrameChangedNotifications:YES];
     [[CPNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(_inspectedVisibleRectDidChange:)
                                                  name:CPViewBoundsDidChangeNotification
+                                               object:clipView];
+    [[CPNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(_inspectedVisibleRectDidChange:)
+                                                 name:CPViewFrameDidChangeNotification
                                                object:clipView];
 }
 
@@ -724,30 +734,52 @@ var SegmentedTabMargin          = 15.0,
 }
 
 /*
-    The selected segment, and whether it is out of view. With select any, selectedSegment is the
-    segment pressed last. A momentary control keeps no selection.
+    How many segments are selected, and which of them the scroll view does not show whole, by
+    their numbers in the Segment pop-up. A momentary control keeps no selection.
 */
 - (CPString)selectionCaption
 {
     if ([_inspectedControl trackingMode] === CPSegmentSwitchTrackingMomentary)
-        return @"Inspected control (momentary: no lasting selection)";
+        return @"Inspected control: momentary, no lasting selection";
 
-    var segment = _inspectedSelection;
+    var count = 0,
+        hidden = [];
 
-    if (segment < 0 || segment >= [_inspectedControl segmentCount] || ![_inspectedControl isSelectedForSegment:segment])
-        return @"Inspected control (no segment selected)";
+    for (var i = 0, segmentCount = [_inspectedControl segmentCount]; i < segmentCount; i++)
+    {
+        if (![_inspectedControl isSelectedForSegment:i])
+            continue;
 
-    var segmentFrame = [_inspectedControl frameForSegment:segment],
-        visibleRect = [_inspectedScrollView documentVisibleRect],
-        name = [_inspectedControl labelForSegment:segment] || [CPString stringWithFormat:@"Segment %d", segment],
-        where = @"";
+        count++;
+
+        var visibility = [self _visibilityOfSegment:i];
+
+        if (visibility !== @"")
+            hidden.push(@"segment " + i + visibility.substring(1));
+    }
+
+    if (count === 0)
+        return @"Inspected control: no segment selected";
+
+    return [CPString stringWithFormat:@"Inspected control: %d selected%@", count, hidden.length ? @"; " + hidden.join(@", ") : @""];
+}
+
+/*
+    ", out of view" or ", partly out of view" for a segment that the scroll view does not show
+    whole, otherwise an empty string.
+*/
+- (CPString)_visibilityOfSegment:(int)aSegment
+{
+    var segmentFrame = [_inspectedControl frameForSegment:aSegment],
+        visibleRect = [_inspectedScrollView documentVisibleRect];
 
     if (!CGRectIntersectsRect(visibleRect, segmentFrame))
-        where = @", out of view";
-    else if (!CGRectContainsRect(visibleRect, segmentFrame))
-        where = @", partly out of view";
+        return @", out of view";
 
-    return [CPString stringWithFormat:@"Inspected control (%@ selected%@)", name, where];
+    if (!CGRectContainsRect(visibleRect, segmentFrame))
+        return @", partly out of view";
+
+    return @"";
 }
 
 /*
