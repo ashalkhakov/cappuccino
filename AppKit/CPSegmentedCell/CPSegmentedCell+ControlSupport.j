@@ -28,10 +28,11 @@
     2026-12-09: Canonical AppKit's NSSegmentedControl declares settings
     that NSSegmentedCell does not: the alignment and the menu indicator of
     each segment, the distribution of the segments, spring loading, the
-    bezel colour of the selected segment, the double value of the selected
-    segment, the role and the border shape. CPSegmentedControl is a facade over its cell and
-    keeps no segment state of its own, so the cell stores these settings
-    too. The methods are private: the public API of CPSegmentedCell matches
+    bezel colour of the selected segment, the role and the border shape,
+    and the read-only doubleValueForSelectedSegment. CPSegmentedControl is a facade over its cell and
+    keeps no segment state of its own, so the cell stores this state too.
+    The per-segment settings live with the other settings of each segment,
+    and an index outside the segments is ignored, as for them. The methods are private: the public API of CPSegmentedCell matches
     NSSegmentedCell, and these settings are public only on the control.
 */
 @implementation CPSegmentedCell (ControlSupport)
@@ -42,11 +43,19 @@
 */
 - (CPTextAlignment)_alignmentForSegment:(CPInteger)aSegment
 {
-    return CPCenterTextAlignment;
+    var segment = [self _segmentAtIndex:aSegment];
+
+    return segment ? segment._alignment : 0;
 }
 
 - (void)_setAlignment:(CPTextAlignment)anAlignment forSegment:(CPInteger)aSegment
 {
+    var segment = [self _segmentAtIndex:aSegment];
+
+    if (segment)
+        segment._alignment = anAlignment;
+
+    [self _updateControlView];
 }
 
 /*
@@ -54,11 +63,19 @@
 */
 - (BOOL)_showsMenuIndicatorForSegment:(CPInteger)aSegment
 {
-    return NO;
+    var segment = [self _segmentAtIndex:aSegment];
+
+    return segment ? segment._showsMenuIndicator : NO;
 }
 
 - (void)_setShowsMenuIndicator:(BOOL)shouldShow forSegment:(CPInteger)aSegment
 {
+    var segment = [self _segmentAtIndex:aSegment];
+
+    if (segment)
+        segment._showsMenuIndicator = !!shouldShow;
+
+    [self _updateControlView];
 }
 
 /*
@@ -67,11 +84,14 @@
 */
 - (CPSegmentDistribution)_segmentDistribution
 {
-    return CPSegmentDistributionFill;
+    return _segmentDistribution;
 }
 
 - (void)_setSegmentDistribution:(CPSegmentDistribution)aDistribution
 {
+    _segmentDistribution = aDistribution;
+
+    [self _updateControlView];
 }
 
 /*
@@ -83,11 +103,12 @@
 */
 - (BOOL)_isSpringLoaded
 {
-    return NO;
+    return _isSpringLoaded;
 }
 
 - (void)_setSpringLoaded:(BOOL)isSpringLoaded
 {
+    _isSpringLoaded = !!isSpringLoaded;
 }
 
 /*
@@ -96,11 +117,14 @@
 */
 - (CPColor)_selectedSegmentBezelColor
 {
-    return nil;
+    return _selectedSegmentBezelColor;
 }
 
 - (void)_setSelectedSegmentBezelColor:(CPColor)aColor
 {
+    _selectedSegmentBezelColor = aColor;
+
+    [self _updateControlView];
 }
 
 /*
@@ -114,7 +138,7 @@
 */
 - (double)_doubleValueForSelectedSegment
 {
-    return 0.0;
+    return _doubleValueForSelectedSegment;
 }
 
 /*
@@ -122,11 +146,14 @@
 */
 - (CPSegmentedControlRole)_role
 {
-    return CPSegmentedControlRoleAutomatic;
+    return _role;
 }
 
 - (void)_setRole:(CPSegmentedControlRole)aRole
 {
+    _role = aRole;
+
+    [self _updateControlView];
 }
 
 /*
@@ -134,11 +161,14 @@
 */
 - (CPControlBorderShape)_borderShape
 {
-    return CPControlBorderShapeAutomatic;
+    return _borderShape;
 }
 
 - (void)_setBorderShape:(CPControlBorderShape)aShape
 {
+    _borderShape = aShape;
+
+    [self _updateControlView];
 }
 
 @end

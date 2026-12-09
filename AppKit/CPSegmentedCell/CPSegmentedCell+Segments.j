@@ -27,7 +27,17 @@
 
 /*
     The settings of each segment. Every method takes the index of a
-    segment, counted from 0.
+    segment, counted from 0. An index outside the segments is ignored, as
+    canonical AppKit ignores it: a setter changes nothing, and a getter
+    returns nil, NO, 0, CPImageScaleNone for the image scaling or -1 for
+    the tag (macOS 27.3). The selection methods raise instead (see the
+    selection rules in CPSegmentedCellCore.j). Widths and image scalings are
+    stored as given, as canonical AppKit stores them, even when they are
+    not valid.
+
+    A change that alters the look of the segments tells the control view,
+    as CPActionCell does for a change of value (-_updateControlView). Tags
+    and tool tips do not alter the look.
 */
 @implementation CPSegmentedCell (Segments)
 
@@ -39,6 +49,12 @@
 */
 - (void)setWidth:(float)aWidth forSegment:(CPInteger)aSegment
 {
+    var segment = [self _segmentAtIndex:aSegment];
+
+    if (segment)
+        segment._width = aWidth;
+
+    [self _updateControlView];
 }
 
 /*!
@@ -48,7 +64,9 @@
 */
 - (float)widthForSegment:(CPInteger)aSegment
 {
-    return 0.0;
+    var segment = [self _segmentAtIndex:aSegment];
+
+    return segment ? segment._width : 0.0;
 }
 
 /*!
@@ -58,6 +76,12 @@
 */
 - (void)setImage:(CPImage)anImage forSegment:(CPInteger)aSegment
 {
+    var segment = [self _segmentAtIndex:aSegment];
+
+    if (segment)
+        segment._image = anImage;
+
+    [self _updateControlView];
 }
 
 /*!
@@ -66,7 +90,9 @@
 */
 - (CPImage)imageForSegment:(CPInteger)aSegment
 {
-    return nil;
+    var segment = [self _segmentAtIndex:aSegment];
+
+    return segment ? segment._image : nil;
 }
 
 /*!
@@ -76,6 +102,12 @@
 */
 - (void)setImageScaling:(CPImageScaling)aScaling forSegment:(CPInteger)aSegment
 {
+    var segment = [self _segmentAtIndex:aSegment];
+
+    if (segment)
+        segment._imageScaling = aScaling;
+
+    [self _updateControlView];
 }
 
 /*!
@@ -89,7 +121,9 @@
 */
 - (CPImageScaling)imageScalingForSegment:(CPInteger)aSegment
 {
-    return CPImageScaleNone;
+    var segment = [self _segmentAtIndex:aSegment];
+
+    return segment ? segment._imageScaling : CPImageScaleNone;
 }
 
 /*!
@@ -99,6 +133,12 @@
 */
 - (void)setLabel:(CPString)aLabel forSegment:(CPInteger)aSegment
 {
+    var segment = [self _segmentAtIndex:aSegment];
+
+    if (segment)
+        segment._label = aLabel;
+
+    [self _updateControlView];
 }
 
 /*!
@@ -107,26 +147,45 @@
 */
 - (CPString)labelForSegment:(CPInteger)aSegment
 {
-    return nil;
+    var segment = [self _segmentAtIndex:aSegment];
+
+    return segment ? segment._label : nil;
 }
 
 /*!
-    Selects or deselects a segment. Depending on the tracking mode,
-    selecting a segment deselects the others.
+    Selects or deselects a segment. Selecting a segment makes it the one
+    that -selectedSegment returns and, in select-one mode, deselects every
+    other segment. Deselecting does not change -selectedSegment.
     @param isSelected YES to select the segment, NO to deselect it
     @param aSegment the index of the segment
+    @throws CPRangeException if aSegment is not the index of a segment
 */
 - (void)setSelected:(BOOL)isSelected forSegment:(CPInteger)aSegment
 {
+    [self _validateSegment:aSegment selectorName:@"setSelected:forSegment:"];
+
+    if (isSelected)
+        [self _validateTrackingMode];
+
+    if (isSelected)
+        [self _selectSegment:aSegment];
+    else
+        _segments[aSegment]._isSelected = NO;
+
+    [self _updateControlView];
 }
 
 /*!
     Returns whether a segment is selected.
     @param aSegment the index of the segment
+    @throws CPRangeException if aSegment is not the index of a segment
 */
 - (BOOL)isSelectedForSegment:(CPInteger)aSegment
 {
-    return NO;
+    [self _validateSegment:aSegment selectorName:@"isSelectedForSegment:"];
+    [self _validateTrackingMode];
+
+    return _segments[aSegment]._isSelected;
 }
 
 /*!
@@ -137,6 +196,12 @@
 */
 - (void)setEnabled:(BOOL)isEnabled forSegment:(CPInteger)aSegment
 {
+    var segment = [self _segmentAtIndex:aSegment];
+
+    if (segment)
+        segment._isEnabled = !!isEnabled;
+
+    [self _updateControlView];
 }
 
 /*!
@@ -145,7 +210,9 @@
 */
 - (BOOL)isEnabledForSegment:(CPInteger)aSegment
 {
-    return YES;
+    var segment = [self _segmentAtIndex:aSegment];
+
+    return segment ? segment._isEnabled : NO;
 }
 
 /*!
@@ -155,6 +222,12 @@
 */
 - (void)setMenu:(CPMenu)aMenu forSegment:(CPInteger)aSegment
 {
+    var segment = [self _segmentAtIndex:aSegment];
+
+    if (segment)
+        segment._menu = aMenu;
+
+    [self _updateControlView];
 }
 
 /*!
@@ -163,7 +236,9 @@
 */
 - (CPMenu)menuForSegment:(CPInteger)aSegment
 {
-    return nil;
+    var segment = [self _segmentAtIndex:aSegment];
+
+    return segment ? segment._menu : nil;
 }
 
 /*!
@@ -173,6 +248,10 @@
 */
 - (void)setToolTip:(CPString)aToolTip forSegment:(CPInteger)aSegment
 {
+    var segment = [self _segmentAtIndex:aSegment];
+
+    if (segment)
+        segment._toolTip = aToolTip;
 }
 
 /*!
@@ -181,7 +260,9 @@
 */
 - (CPString)toolTipForSegment:(CPInteger)aSegment
 {
-    return nil;
+    var segment = [self _segmentAtIndex:aSegment];
+
+    return segment ? segment._toolTip : nil;
 }
 
 /*!
@@ -191,6 +272,10 @@
 */
 - (void)setTag:(CPInteger)aTag forSegment:(CPInteger)aSegment
 {
+    var segment = [self _segmentAtIndex:aSegment];
+
+    if (segment)
+        segment._tag = aTag;
 }
 
 /*!
@@ -199,7 +284,9 @@
 */
 - (CPInteger)tagForSegment:(CPInteger)aSegment
 {
-    return 0;
+    var segment = [self _segmentAtIndex:aSegment];
+
+    return segment ? segment._tag : -1;
 }
 
 @end
