@@ -11,6 +11,7 @@
 @class _CPCellTrackingTestCell
 @class _CPCellTrackingTestView
 @class _CPCellTrackingTestTarget
+@class _CPCellTrackingTestSendingView
 
 @implementation CPCellTrackingTest : OJTestCase
 {
@@ -340,7 +341,21 @@
     [self send:CPLeftMouseUp at:CGPointMake(15.0, 5.0)];
 }
 
+// MARK: - Sending through the control view
+
+- (void)testTheControlViewSendsEvenWithoutAnAction
+{
+    /* A bound control without an action updates its bindings in -sendAction:to:, so it must get the call. */
+    var controlView = [[_CPCellTrackingTestSendingView alloc] initWithFrame:CGRectMake(0.0, 0.0, 100.0, 20.0)];
+
+    [cell setAction:nil];
+
+    [self assertFalse:[cell _sendActionFromView:controlView sender:controlView]];
+    [self assert:[@"nil"] equals:[controlView sentActions]];
+}
+
 @end
+
 
 /*
     An action cell that records its tracking calls.
@@ -481,6 +496,32 @@
     _lastSender = sender;
 
     [_cellToCancel _cancelTracking];
+}
+
+@end
+
+/*
+    A view that, like a control, sends actions itself, and records the
+    action of each call.
+*/
+@implementation _CPCellTrackingTestSendingView : CPView
+{
+    CPArray _sentActions;
+}
+
+- (CPArray)sentActions
+{
+    return _sentActions || [];
+}
+
+- (BOOL)sendAction:(SEL)anAction to:(id)aTarget
+{
+    if (!_sentActions)
+        _sentActions = [];
+
+    _sentActions.push(anAction ? CPStringFromSelector(anAction) : @"nil");
+
+    return !!anAction;
 }
 
 @end

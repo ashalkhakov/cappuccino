@@ -205,18 +205,24 @@
 {
     var action = [self action];
 
-    if (!action)
-        return NO;
-
     /*
         2026-12-08: AppKit cells send their action through the control,
         with -[NSControl sendAction:to:]. CPControl's version also updates
         the value binding, so the control's own method is used when the
         view has one.
-    */
 
+        2026-12-09: The control's method is called also when the cell has no
+        action. A control bound to a model without an action, such as a
+        segmented control bound by its selected index, writes a change to
+        the model only in -sendAction:to:; without the call, a press changed
+        the control and not the model. With no action, CPControl's method
+        updates the bindings and sends nothing.
+    */
     if (aView && [aView respondsToSelector:@selector(sendAction:to:)])
         return [aView sendAction:action to:[self target]];
+
+    if (!action)
+        return NO;
 
     return [CPApp sendAction:action to:[self target] from:(aView || aSender)];
 }
