@@ -610,6 +610,7 @@ var SegmentedTabMargin          = 15.0,
 - (void)trackingModeChanged:(id)sender
 {
     [_inspectedControl setTrackingMode:SegmentedTabTrackingModes[[sender indexOfSelectedItem]]];
+    [self _updateSelectionBinding];
     [self _refreshInspector];
 }
 
@@ -664,6 +665,13 @@ var SegmentedTabMargin          = 15.0,
     control sets inspectedSelection through the binding; a change of inspectedSelection selects a
     segment of the control. This uses CPSegmentedControl's selection binding in both directions.
 
+    A segmented control's selection bindings work only in select-one mode, where one index
+    describes the selection; -bind:toObject:withKeyPath:options: refuses them in the other modes.
+    So the binding exists only while the control is in select-one mode
+    (_updateSelectionBinding). In select-any mode, a bound control re-selected a segment as soon
+    as the user deselected it: deselecting leaves selectedSegment on that segment, and the
+    binding wrote the same index back to the control, which selected it again.
+
     The caption's value binding is bound to selectionCaption, which depends on
     inspectedSelection. It also depends on what part of the control is visible, which changes when
     the user scrolls or the control changes width. Those changes are not key-value observable, so
@@ -673,7 +681,7 @@ var SegmentedTabMargin          = 15.0,
 {
     _inspectedSelection = [_inspectedControl selectedSegment];
 
-    [_inspectedControl bind:CPSelectedIndexBinding toObject:self withKeyPath:@"inspectedSelection" options:nil];
+    [self _updateSelectionBinding];
     [_inspectedCaption bind:CPValueBinding toObject:self withKeyPath:@"selectionCaption" options:nil];
 
     var clipView = [_inspectedScrollView contentView];
@@ -683,6 +691,21 @@ var SegmentedTabMargin          = 15.0,
                                              selector:@selector(_inspectedVisibleRectDidChange:)
                                                  name:CPViewBoundsDidChangeNotification
                                                object:clipView];
+}
+
+/*
+    Binds the inspected control's selection while it is in select-one mode, and unbinds it in the
+    other modes.
+*/
+- (void)_updateSelectionBinding
+{
+    var isBound = !![_inspectedControl infoForBinding:CPSelectedIndexBinding],
+        shouldBind = [_inspectedControl trackingMode] === CPSegmentSwitchTrackingSelectOne;
+
+    if (shouldBind && !isBound)
+        [_inspectedControl bind:CPSelectedIndexBinding toObject:self withKeyPath:@"inspectedSelection" options:nil];
+    else if (!shouldBind && isBound)
+        [_inspectedControl unbind:CPSelectedIndexBinding];
 }
 
 - (int)inspectedSelection
