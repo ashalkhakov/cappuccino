@@ -386,11 +386,11 @@ var KitchenSinkSelectedTabKey           = @"KitchenSinkSelectedTab",
 }
 
 /*
-    The Controls control's action. Segment 0 is Enabled.
+    The Controls switch's action. On enables the controls.
 */
 - (void)chooseControlsEnabled:(id)sender
 {
-    [self setControlsEnabled:[sender selectedTag] === 0];
+    [self setControlsEnabled:[sender state] === CPOnState];
 }
 
 - (int)appearanceChoice

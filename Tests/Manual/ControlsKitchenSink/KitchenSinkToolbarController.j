@@ -35,23 +35,24 @@
       View > Appearance.
     - Style sets the window's style: Normal or HUD. A change of style replaces the window, and
       the new window's toolbar builds new controls that show the new state.
-    - Controls enables or disables the controls of every tab. View > Controls Enabled changes
-      the same state without a new window, so the window controller tells this controller to
-      update the control (controlsEnabledDidChange). It does the same for a restored
-      appearance choice (appearanceChoiceDidChange).
+    - Enabled is a switch that enables or disables the controls of every tab: on enables
+      them. A switch suits a setting that is either on or off; the label "Enabled" at its left
+      names it, because a switch carries no text of its own. View > Controls Enabled changes the same
+      state without a new window, so the window controller tells this controller to update
+      the switch (controlsEnabledDidChange). It does the same for a restored appearance choice
+      (appearanceChoiceDidChange).
 
-    Controls, Style and Appearance are select-one segmented controls with a text label on each segment.
+    Style and Appearance are select-one segmented controls with a text label on each segment.
     In AppKit each is an NSToolbarItemGroup with a select-one selection mode, which AppKit draws
     as a segmented control. Cappuccino has no CPToolbarItemGroup yet, so a plain toolbar item
     takes the segmented control as its view. The control's API is the same in both forms.
-    Images on the segments wait for the cell-based CPSegmentedControl.
 
     The default window width fits every item. In a narrower window the toolbar moves items into
-    its overflow menu, lowest visibility priority first: Colors, then Appearance. Controls and
+    its overflow menu, lowest visibility priority first: Colors, then Appearance. Enabled and
     Style stay visible longest.
 
-    The segments have no tool tips of their own, because CPSegmentedControl has no
-    setToolTip:forSegment: yet. Each toolbar item's tool tip names its choices.
+    The segments have no tool tips of their own: CPSegmentedControl stores a tool tip for each
+    segment, but does not show it yet. Each toolbar item's tool tip names its choices.
 */
 
 @import <Foundation/Foundation.j>
@@ -61,7 +62,6 @@ var KitchenSinkEnabledItemIdentifier    = @"EnabledItem",
     KitchenSinkStyleItemIdentifier      = @"StyleItem",
     KitchenSinkAppearanceItemIdentifier = @"AppearanceItem",
     KitchenSinkColorsItemIdentifier     = @"ColorsItem",
-    KitchenSinkEnabledTitles            = [@"Enabled", @"Disabled"],
     KitchenSinkStyleTitles              = [@"Normal", @"HUD"],
     KitchenSinkAppearanceTitles         = [@"Light", @"Dark", @"Auto"],
     KitchenSinkSegmentedControlHeight   = 24.0;
@@ -69,7 +69,7 @@ var KitchenSinkEnabledItemIdentifier    = @"EnabledItem",
 @implementation KitchenSinkToolbarController : CPObject
 {
     id                  _windowController;
-    CPSegmentedControl  _enabledControl;
+    CPSwitch            _enabledControl;
     CPSegmentedControl  _appearanceControl;
 }
 
@@ -128,13 +128,15 @@ var KitchenSinkEnabledItemIdentifier    = @"EnabledItem",
 
     if (anItemIdentifier === KitchenSinkEnabledItemIdentifier)
     {
-        _enabledControl = [self _segmentedControlWithTitles:KitchenSinkEnabledTitles
-                                            selectedSegment:[_windowController areControlsEnabled] ? 0 : 1
-                                                     action:@selector(chooseControlsEnabled:)];
+        _enabledControl = [[CPSwitch alloc] initWithFrame:CGRectMakeZero()];
+        [_enabledControl sizeToFit];
+        [_enabledControl setState:[_windowController areControlsEnabled] ? CPOnState : CPOffState];
+        [_enabledControl setTarget:_windowController];
+        [_enabledControl setAction:@selector(chooseControlsEnabled:)];
 
-        [self _setControl:_enabledControl ofItem:item label:@"Controls"];
+        [self _setControl:[self _viewWithLabel:@"Enabled" beforeControl:_enabledControl] ofItem:item label:@"Enabled"];
         [item setVisibilityPriority:CPToolbarItemVisibilityPriorityHigh];
-        [item setToolTip:@"The controls of every tab in this window: Enabled, or Disabled."];
+        [item setToolTip:@"The controls of every tab in this window: on enables them, off disables them."];
     }
     else if (anItemIdentifier === KitchenSinkStyleItemIdentifier)
     {
@@ -175,7 +177,7 @@ var KitchenSinkEnabledItemIdentifier    = @"EnabledItem",
 */
 - (void)controlsEnabledDidChange
 {
-    [_enabledControl setSelectedSegment:[_windowController areControlsEnabled] ? 0 : 1];
+    [_enabledControl setState:[_windowController areControlsEnabled] ? CPOnState : CPOffState];
 }
 
 /*
@@ -232,7 +234,32 @@ var KitchenSinkEnabledItemIdentifier    = @"EnabledItem",
     menuFormRepresentation yet (register FD-161). Appearance is the only segmented control that
     can overflow, after Colors.
 */
-- (void)_setControl:(CPControl)aControl ofItem:(CPToolbarItem)anItem label:(CPString)aLabel
+/*
+    A view that shows aLabel at the left of aControl, both centred on one line. A switch carries
+    no text, so its toolbar item puts the name of the setting beside it, where it is read first.
+*/
+- (CPView)_viewWithLabel:(CPString)aLabel beforeControl:(CPControl)aControl
+{
+    var label = [CPTextField labelWithTitle:aLabel],
+        spacing = 6.0;
+
+    [label sizeToFit];
+
+    var labelSize = [label frame].size,
+        controlSize = [aControl frame].size,
+        height = MAX(labelSize.height, controlSize.height),
+        view = [[CPView alloc] initWithFrame:CGRectMake(0.0, 0.0, labelSize.width + spacing + controlSize.width, height)];
+
+    [label setFrameOrigin:CGPointMake(0.0, FLOOR((height - labelSize.height) / 2.0))];
+    [aControl setFrameOrigin:CGPointMake(labelSize.width + spacing, FLOOR((height - controlSize.height) / 2.0))];
+
+    [view addSubview:label];
+    [view addSubview:aControl];
+
+    return view;
+}
+
+- (void)_setControl:(CPView)aControl ofItem:(CPToolbarItem)anItem label:(CPString)aLabel
 {
     var size = [aControl frame].size;
 
