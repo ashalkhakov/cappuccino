@@ -29,30 +29,33 @@
 
 @implementation CPSegmentedControl (CPCoding)
 
+/*
+    2026-12-09: CPSegmentedControl is a facade over a CPSegmentedCell, which
+    holds the segments. The converted control gets a new cell and sets it up
+    through the control's methods, from what NSSegmentedCell holds.
+*/
 - (id)NS_initWithCoder:(CPCoder)aCoder
 {
-    _segments = [];
-    _themeStates = [];
+    self = [super NS_initWithCoder:aCoder];
 
-    return [super NS_initWithCoder:aCoder];
+    if (self)
+        [self setCell:[[[[self class] cellClass] alloc] init]];
+
+    return self;
 }
 
 - (void)NS_initWithCell:(NSCell)cell
 {
     [super NS_initWithCell:cell];
 
-    _segments           = [cell segments];
-    _selectedSegment    = [cell selectedSegment];
-    _segmentStyle       = [cell segmentStyle];
-    _trackingMode       = [cell trackingMode];
+    [self setTrackingMode:[cell trackingMode]];
+    [self setSegmentStyle:[cell segmentStyle]];
+    [self setSegments:[cell segments]];
 
-    [self setValue:CPCenterTextAlignment forThemeAttribute:@"alignment"];
+    var selectedSegment = [cell selectedSegment];
 
-    // HACK
-    for (var i = 0; i < _segments.length; i++)
-        _themeStates[i] = _segments[i].selected ? CPThemeStateSelected : CPThemeStateNormal;
-
-    [self tile];
+    if (selectedSegment >= 0 && selectedSegment < [self segmentCount])
+        [self setSelectedSegment:selectedSegment];
 
     [self setEnabled:[cell isEnabled]];
 }

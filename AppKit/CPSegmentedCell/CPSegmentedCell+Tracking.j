@@ -172,6 +172,27 @@
 }
 
 /*
+    Highlights the segment at anIndex, or none for -1, outside a tracking
+    session.
+
+    2026-12-09: For CPSegmentedControl's -drawSegmentBezel:highlight:, kept
+    from its earlier form for compatibility, which a control that tracks
+    the pointer itself (CPTabView's tabs) uses. The segment becomes the
+    tracked segment, so in the momentary modes it also reads as selected,
+    as a pressed segment does.
+*/
+- (void)_setTrackedSegment:(CPInteger)anIndex
+{
+    var segment = (anIndex !== -1 && [self _segmentAtIndex:anIndex]) ? anIndex : -1;
+
+    if (segment === _trackedSegment)
+        return;
+
+    _trackedSegment = segment;
+    [self _updateControlView];
+}
+
+/*
     Ends the tracked segment, and tells the control view if there was one.
 */
 - (void)_clearTrackedSegment

@@ -21,32 +21,47 @@
  */
 
 @import <Foundation/CPArray.j>
+@import <Foundation/CPException.j>
+@import <Foundation/CPIndexSet.j>
 
 @import "CPControl.j"
-@import "CPSegmentedControl_Constants.j"
-@import "CPWindow_Constants.j"
-@import "_CPImageAndTextView.j"
 @import "CPMenu.j"
+@import "CPSegmentedCell.j"
+@import "CPSegmentedControl_Constants.j"
 
 @global CPApp
+
+@class _CPSegmentItem
 
 /*!
     @ingroup appkit
     @class CPSegmentedControl
 
-    This class is a horizontal button with multiple segments.
+    A horizontal row of segments, each a button. CPSegmentedControl is a
+    facade over its cell, a CPSegmentedCell: the cell holds the segments,
+    selects them, tracks the pointer and draws them; the control forwards
+    its segment methods to the cell, owns the view and its theme, and lays
+    the cell out.
+*/
+/*
+    2026-12-09: Sizing. Canonical AppKit never resizes a segmented control
+    by itself: code that builds one sizes it with -sizeToFit or with a
+    frame, and the segment distribution fills the frame. The earlier form
+    of this class widened itself whenever its segments changed;
+    applications that relied on that call -sizeToFit now.
+
+    Compatibility. The earlier form had methods that canonical AppKit does
+    not: -segments, -setSegments:, -insertSegments:atIndexes:,
+    -removeSegmentsAtIndexes:, -selectedTag, -frameForSegment:,
+    -bezelFrameForSegment:, -contentFrameForSegment:, -testSegment:, -tile,
+    -tileWithChangedSegment:, -trackSegment:, -drawSegmentBezel:highlight:,
+    -drawSegment:highlight:, -isTracking, -createEphemeralSubviewNamed: and
+    -rectForEphemeralSubviewNamed:. Applications may use them, so they stay,
+    and work over the cell. They are kept only for compatibility.
 */
 @implementation CPSegmentedControl : CPControl
 {
-    CPArray                 _segments @accessors(getter=segments);
-    CPArray                 _themeStates;
-
-    int                     _selectedSegment;
-    int                     _segmentStyle;
-    CPSegmentSwitchTracking _trackingMode;
-
-    unsigned                _trackingSegment;
-    BOOL                    _trackingHighlighted;
+    CPSegmentedCell     _cell;
 }
 
 + (CPString)defaultThemeClass
@@ -71,23 +86,145 @@
         };
 }
 
+/*!
+    Returns the class of the cell that a new control uses: CPSegmentedCell.
+*/
++ (Class)cellClass
+{
+    return [CPSegmentedCell class];
+}
+
+/*!
+    Creates a select-one or other control with a segment for each label,
+    sized to fit them.
+    @param labels the labels of the segments
+    @param aMode the tracking mode
+    @param aTarget the target of the action
+    @param anAction the action
+*/
++ (id)segmentedControlWithLabels:(CPArray)labels trackingMode:(CPSegmentSwitchTracking)aMode target:(id)aTarget action:(SEL)anAction
+{
+    var control = [[self alloc] initWithFrame:CGRectMakeZero()];
+
+    [control setSegmentCount:[labels count]];
+
+    for (var i = 0, count = [labels count]; i < count; i++)
+        [control setLabel:labels[i] forSegment:i];
+
+    [control setTrackingMode:aMode];
+    [control setTarget:aTarget];
+    [control setAction:anAction];
+    [control sizeToFit];
+
+    return control;
+}
+
+/*!
+    Creates a control with a segment for each image, sized to fit them.
+    @param images the images of the segments
+    @param aMode the tracking mode
+    @param aTarget the target of the action
+    @param anAction the action
+*/
++ (id)segmentedControlWithImages:(CPArray)images trackingMode:(CPSegmentSwitchTracking)aMode target:(id)aTarget action:(SEL)anAction
+{
+    var control = [[self alloc] initWithFrame:CGRectMakeZero()];
+
+    [control setSegmentCount:[images count]];
+
+    for (var i = 0, count = [images count]; i < count; i++)
+        [control setImage:images[i] forSegment:i];
+
+    [control setTrackingMode:aMode];
+    [control setTarget:aTarget];
+    [control setAction:anAction];
+    [control sizeToFit];
+
+    return control;
+}
+
 - (id)initWithFrame:(CGRect)aRect
 {
-    _segments = [];
-    _themeStates = [];
-
     self = [super initWithFrame:aRect];
 
     if (self)
-    {
-        _selectedSegment = -1;
-
-        _trackingMode = CPSegmentSwitchTrackingSelectOne;
-        _trackingHighlighted = NO;
-        _trackingSegment = -1;
-    }
+        [self setCell:[[[[self class] cellClass] alloc] init]];
 
     return self;
+}
+
+// MARK: - Cell
+
+/*!
+    Returns the cell of the control.
+*/
+- (CPSegmentedCell)cell
+{
+    return _cell;
+}
+
+/*!
+    Sets the cell of the control. The cell takes the control's target,
+    action, enabled state and control size. It reads the font from the
+    control's theme, where -setFont: puts it.
+    @param aCell the new cell
+*/
+- (void)setCell:(CPSegmentedCell)aCell
+{
+    if (_cell === aCell)
+        return;
+
+    if (_cell)
+    {
+        [_cell _cancelTracking];
+        [self _removeCellDrawingElementsForCell:_cell];
+    }
+
+    _cell = aCell;
+
+    [_cell setControlView:self];
+    [_cell setTarget:[self target]];
+    [_cell setAction:[self action]];
+    [_cell setEnabled:[self isEnabled]];
+    [self _setCellControlSize:[self controlSize]];
+
+    [self setNeedsLayout];
+}
+
+/*
+    The cell tells the control that it changed: the control draws it again.
+*/
+- (void)updateCell:(CPCell)aCell
+{
+    [self setNeedsLayout];
+    [self setNeedsDisplay:YES];
+}
+
+// MARK: - Attributes that the cell shares
+
+- (void)setTarget:(id)aTarget
+{
+    [super setTarget:aTarget];
+    [_cell setTarget:aTarget];
+}
+
+- (void)setAction:(SEL)anAction
+{
+    [super setAction:anAction];
+    [_cell setAction:anAction];
+}
+
+- (int)sendActionOn:(int)aMask
+{
+    [_cell sendActionOn:aMask];
+
+    return [super sendActionOn:aMask];
+}
+
+- (void)setEnabled:(BOOL)isEnabled
+{
+    [super setEnabled:isEnabled];
+    [_cell setEnabled:isEnabled];
 }
 
 /*!
@@ -97,912 +234,370 @@
 - (void)setControlSize:(CPControlSize)aControlSize
 {
     [super setControlSize:aControlSize];
-    [self _sizeToControlSize];
+    [self _setCellControlSize:aControlSize];
 }
+
+/*
+    Gives the cell the control size.
+
+    2026-12-09: CPControl's initializer passes CPThemeStateControlSizeRegular,
+    a theme state, to -setControlSize: where a CPControlSize belongs. The
+    cell takes only a CPControlSize, so a theme state becomes
+    CPRegularControlSize here.
+*/
+- (void)_setCellControlSize:(CPControlSize)aControlSize
+{
+    [_cell setControlSize:(typeof aControlSize === "number") ? aControlSize : CPRegularControlSize];
+}
+
+/*
+    Sets the font of the segments. CPControl keeps it as a theme value of
+    the control, from which the cell reads it.
+*/
+- (void)setFont:(CPFont)aFont
+{
+    [super setFont:aFont];
+    [self setNeedsLayout];
+}
+
+// MARK: - Sizing
 
 /*!
     Resizes the control to fit its segments: the width of the segments side
     by side, and the height of the control's theme.
 */
-/*
-    2026-12-09: Canonical NSControl's -sizeToFit, which NSSegmentedControl
-    inherits; CPControl has none. Canonical AppKit never resizes a
-    segmented control by itself, so a caller that builds one in code sizes
-    it with this method or with a frame. The present control still widens
-    itself as its segments change, so here the method only confirms that
-    width and sets the height; the cell-based control computes both from
-    its cell.
-*/
 - (void)sizeToFit
 {
-    [self tile];
+    var size = [_cell cellSize];
 
-    var minSize = [self currentValueForThemeAttribute:@"min-size"];
-
-    if (minSize && minSize.height > 0)
-        [self setFrameSize:CGSizeMake(CGRectGetWidth([self frame]), minSize.height)];
+    [self setFrameSize:CGSizeMake(size.width, size.height > 0 ? size.height : CGRectGetHeight([self frame]))];
 }
 
+// MARK: - Segments and selection
+
 /*!
-    Returns the tag of the selected segment.
+    Returns the number of segments.
 */
-- (int)selectedTag
+- (CPInteger)segmentCount
 {
-    return [[_segments objectAtIndex:_selectedSegment] tag];
+    return [_cell segmentCount];
 }
 
-/*! @ignore */
-- (void)setSegments:(CPArray)segments
-{
-    [self removeSegmentsAtIndexes:[CPIndexSet indexSetWithIndexesInRange:CPMakeRange(0, [self  segmentCount])]];
-
-    [self insertSegments:segments atIndexes:[CPIndexSet indexSetWithIndexesInRange:CPMakeRange(0, [segments count])]];
-}
-
-/*! @ignore */
-- (void)insertSegments:(CPArray)segments atIndexes:(CPIndexSet)indices
-{
-    if ([segments count] == 0)
-        return;
-
-    var newStates = @[],
-        count = [indices count];
-
-    while (count--)
-        [newStates addObject:CPThemeStateNormal];
-
-    [_segments insertObjects:segments atIndexes:indices];
-    [_themeStates insertObjects:newStates atIndexes:indices];
-
-    if (_selectedSegment >= [indices firstIndex])
-        _selectedSegment += [indices count];
-}
-
-/*! @ignore */
-- (void)removeSegmentsAtIndexes:(CPIndexSet)indices
-{
-    if ([indices count] == 0)
-        return;
-
-    [indices enumerateIndexesUsingBlock:function(idx, stop)
-    {
-        [[_segments objectAtIndex:idx] setSelected:NO];
-    }];
-
-    if ([indices containsIndex:_selectedSegment])
-        _selectedSegment = -1;
-    else if ([indices lastIndex] < _selectedSegment)
-        _selectedSegment -= [indices count];
-
-    [_segments removeObjectsAtIndexes:indices];
-    [_themeStates removeObjectsAtIndexes:indices];
-}
-
-// Specifying the number of segments
 /*!
-    Sets the number of segments in the button.
-    @param aCount the number of segments on the button
+    Sets the number of segments. New segments are added at the end with
+    default settings; segments past the new count are removed.
+    @param aCount the new number of segments, from 0 to 2048
 */
-- (void)setSegmentCount:(unsigned)aCount
+- (void)setSegmentCount:(CPInteger)aCount
 {
-    var prevCount = [_segments count];
-
-    if (aCount == prevCount)
-        return;
-
-    if (aCount > prevCount)
-    {
-        var count = aCount - prevCount,
-            segments = @[];
-
-        while (count--)
-            [segments addObject:[[_CPSegmentItem alloc] init]];
-
-        [self insertSegments:segments atIndexes:[CPIndexSet indexSetWithIndexesInRange:CPMakeRange(prevCount, aCount - prevCount)]];
-    }
-    else
-        [self removeSegmentsAtIndexes:[CPIndexSet indexSetWithIndexesInRange:CPMakeRange(aCount, prevCount - aCount)]];
-
-    [self _updateSelectionIfNeeded];
-    [self tileWithChangedSegment:MAX(MIN(prevCount, aCount) - 1, 0)];
-}
-
-- (void)_updateSelectionIfNeeded
-{
-    if (_selectedSegment >= [self segmentCount])
-        _selectedSegment = -1;
+    [_cell setSegmentCount:aCount];
 }
 
 /*!
-    Returns the number of segments in the button.
+    Returns the index of the segment selected last, or -1.
 */
-- (unsigned)segmentCount
+- (CPInteger)selectedSegment
 {
-    return [_segments count];
+    return [_cell selectedSegment];
 }
 
-// Specifying Selected Segment
 /*!
-    Selects a segment.
-    @param aSegment the segment to select
-    @throws CPRangeException if \c aSegment is out of bounds
+    Selects a segment, or deselects every segment with -1.
+    @param aSegment the index of the segment, or -1
 */
-- (void)setSelectedSegment:(unsigned)aSegment
+- (void)setSelectedSegment:(CPInteger)aSegment
 {
-    // setSelected:forSegment throws the exception for us (if necessary)
-    if (_selectedSegment == aSegment)
-        return;
-
-    if (aSegment == -1)
-    {
-        var count = [self segmentCount];
-
-        while (count--)
-            [self setSelected:NO forSegment:count];
-
-        _selectedSegment = -1;
-    }
-    else
-        [self setSelected:YES forSegment:aSegment];
+    [_cell setSelectedSegment:aSegment];
 }
 
 /*!
-    Returns the selected segment.
+    Returns the index of the selected segment, as -selectedSegment does.
+    Canonical AppKit gives it so that a segmented control can drive a tab
+    view with -[CPTabView takeSelectedTabViewItemFromSender:].
 */
-- (unsigned)selectedSegment
+- (CPInteger)indexOfSelectedItem
 {
-    return _selectedSegment;
+    return [self selectedSegment];
 }
 
 /*!
-    Selects the button segment with the specified tag.
+    Selects the first segment with a tag. Returns YES if there is one.
+    @param aTag the tag
 */
-- (BOOL)selectSegmentWithTag:(int)aTag
+- (BOOL)selectSegmentWithTag:(CPInteger)aTag
 {
-    var index = 0;
-
-    for (; index < [_segments count]; ++index)
-        if ([[_segments objectAtIndex:index] tag] == aTag)
-        {
-            [self setSelectedSegment:index];
-
-            return YES;
-        }
-
-    return NO;
-}
-
-- (BOOL)_selectSegmentWithLabel:(CPString)aLabel
-{
-    var index = 0;
-
-    for (; index < [_segments count]; ++index)
-        if ([[_segments objectAtIndex:index] label] == aLabel)
-        {
-            [self setSelectedSegment:index];
-
-            return YES;
-        }
-
-    return NO;
-}
-
-// Specifying Tracking Mode
-/*! @ignore */
-- (BOOL)isTracking
-{
-
-}
-
-- (void)setTrackingMode:(CPSegmentSwitchTracking)aTrackingMode
-{
-    if (_trackingMode == aTrackingMode)
-        return;
-
-    _trackingMode = aTrackingMode;
-
-    if (_trackingMode == CPSegmentSwitchTrackingSelectOne)
-    {
-        var index = 0,
-            selected = NO;
-
-        for (; index < [self segmentCount]; ++index)
-            if ([_segments[index] selected])
-                if (selected)
-                    [self setSelected:NO forSegment:index];
-                else
-                    selected = YES;
-    }
-
-    else if (_trackingMode == CPSegmentSwitchTrackingMomentary)
-    {
-        var index = 0;
-
-        for (; index < [self segmentCount]; ++index)
-            if ([_segments[index] selected])
-                [self setSelected:NO forSegment:index];
-    }
+    return [_cell selectSegmentWithTag:aTag];
 }
 
 /*!
-    Returns the control's tracking mode.
+    Returns how the control selects segments as the user presses them.
 */
 - (CPSegmentSwitchTracking)trackingMode
 {
-    return _trackingMode;
-}
-
-// Working with Individual Segments
-/*!
-    Sets the width of the specified segment.
-    @param aWidth the new width for the segment (0 for automatic width)
-    @param aSegment the segment to set the width for
-    @throws CPRangeException if \c aSegment is out of bounds
-*/
-- (void)setWidth:(float)aWidth forSegment:(unsigned)aSegment
-{
-    [[_segments objectAtIndex:aSegment] setWidth:aWidth];
-    [self tileWithChangedSegment:aSegment];
+    return [_cell trackingMode];
 }
 
 /*!
-    Returns the width for the specified segment.
-    @param aSegment the segment to get the width for
-    @throws CPRangeException if \c aSegment is out of bounds
+    Sets how the control selects segments as the user presses them.
+    @param aMode the tracking mode
 */
-- (float)widthForSegment:(unsigned)aSegment
+- (void)setTrackingMode:(CPSegmentSwitchTracking)aMode
 {
-    return [[_segments objectAtIndex:aSegment] width];
+    [_cell setTrackingMode:aMode];
 }
 
 /*!
-    Sets the image for the specified segment.
-    @param anImage the image for the segment
-    @param aSegment the segment to set the image on
-    @throws CPRangeException if \c aSegment is out of bounds
+    Returns the look of the segments.
 */
-- (void)setImage:(CPImage)anImage forSegment:(unsigned)aSegment
+- (CPSegmentStyle)segmentStyle
 {
-    [[_segments objectAtIndex:aSegment] setImage:anImage];
-
-    [self tileWithChangedSegment:aSegment];
+    return [_cell segmentStyle];
 }
 
 /*!
-    Returns the image for the specified segment
-    @param aSegment the segment to obtain the image for
-    @throws CPRangeException if \c aSegment is out of bounds
+    Sets the look of the segments.
+    @param aStyle the segment style
 */
-- (CPImage)imageForSegment:(unsigned)aSegment
+- (void)setSegmentStyle:(CPSegmentStyle)aStyle
 {
-    return [[_segments objectAtIndex:aSegment] image];
+    [_cell setSegmentStyle:aStyle];
 }
 
 /*!
-    Sets the label for the specified segment
-    @param aLabel the label for the segment
-    @param aSegment the segment to label
-    @throws CPRangeException if \c aSegment is out of bounds
+    Returns how the segments without a fixed width share the width of the
+    control. The default is CPSegmentDistributionFill.
 */
-- (void)setLabel:(CPString)aLabel forSegment:(unsigned)aSegment
+- (CPSegmentDistribution)segmentDistribution
 {
-    [[_segments objectAtIndex:aSegment] setLabel:aLabel];
-
-    [self tileWithChangedSegment:aSegment];
+    return [_cell _segmentDistribution];
 }
 
 /*!
-    Returns the label for the specified segment
-    @param the segment to obtain the label for
-    @throws CPRangeException if \c aSegment is out of bounds
+    Sets how the segments without a fixed width share the width of the
+    control.
+    @param aDistribution the distribution
 */
-- (CPString)labelForSegment:(unsigned)aSegment
+- (void)setSegmentDistribution:(CPSegmentDistribution)aDistribution
 {
-    return [[_segments objectAtIndex:aSegment] label];
+    [_cell _setSegmentDistribution:aDistribution];
 }
 
 /*!
-    Sets the menu for the specified segment
-    @param aMenu the menu to set
-    @param aSegment the segment to set the menu on
-    @throws CPRangeException if \c aSegment is out of bounds
+    Returns whether the control sends its action when a drag rests over a
+    segment.
 */
-- (void)setMenu:(CPMenu)aMenu forSegment:(unsigned)aSegment
+- (BOOL)isSpringLoaded
 {
-    [[_segments objectAtIndex:aSegment] setMenu:aMenu];
+    return [_cell _isSpringLoaded];
 }
 
 /*!
-    Returns the menu for the specified segment.
-    @param aSegment the segment to obtain the menu for
-    @throws CPRangeException if \c aSegment is out of bounds
+    Sets whether the control sends its action when a drag rests over a
+    segment.
+    @param isSpringLoaded YES to make the control spring-loaded
 */
-- (CPMenu)menuForSegment:(unsigned)aSegment
+- (void)setSpringLoaded:(BOOL)isSpringLoaded
 {
-    return [[_segments objectAtIndex:aSegment] menu];
+    [_cell _setSpringLoaded:isSpringLoaded];
 }
 
 /*!
-    Sets the selection for the specified segment. If only one segment
-    can be selected at a time, any other segment will be deselected.
-    @param isSelected \c YES selects the segment. \c NO deselects it.
-    @param aSegment the segment to set the selection for
-    @throws CPRangeException if \c aSegment is out of bounds
+    Returns the colour of the bezel of the selected segment, or nil for the
+    colour of the theme.
 */
-- (void)setSelected:(BOOL)isSelected forSegment:(unsigned)aSegment
+- (CPColor)selectedSegmentBezelColor
 {
-    var segment = [_segments objectAtIndex:aSegment];
-
-    // If we're already in this state, bail.
-    if ([segment selected] == isSelected)
-        return;
-
-    [segment setSelected:isSelected];
-
-    if (_themeStates[aSegment] == undefined)
-        _themeStates[aSegment] = CPThemeStateNormal;
-
-    // Update state using .and() / .without() to preserve existing states (like Disabled)
-    if (isSelected)
-        _themeStates[aSegment] = _themeStates[aSegment].and(CPThemeStateSelected);
-    else
-        _themeStates[aSegment] = _themeStates[aSegment].without(CPThemeStateSelected);
-
-    // We need to do some cleanup if we only allow one selection.
-    if (isSelected)
-    {
-        var oldSelectedSegment = _selectedSegment;
-
-        _selectedSegment = aSegment;
-
-        if (_trackingMode == CPSegmentSwitchTrackingSelectOne && oldSelectedSegment != aSegment && oldSelectedSegment != -1 && oldSelectedSegment < _segments.length)
-        {
-            [_segments[oldSelectedSegment] setSelected:NO];
-            
-            // Update old segment using .without() to preserve other states
-            // Previously: _themeStates[oldSelectedSegment] = CPThemeStateNormal;
-            _themeStates[oldSelectedSegment] = _themeStates[oldSelectedSegment].without(CPThemeStateSelected);
-
-            [self drawSegmentBezel:oldSelectedSegment highlight:NO];
-        }
-    }
-
-    if (_trackingMode != CPSegmentSwitchTrackingMomentary)
-        [self drawSegmentBezel:aSegment highlight:NO];
-
-    [self setNeedsLayout];
-    [self setNeedsDisplay:YES];
+    return [_cell _selectedSegmentBezelColor];
 }
 
 /*!
-    Returns \c YES if the specified segment is selected.
-    @param aSegment the segment to check for selection
-    @throws CPRangeException if \c aSegment is out of bounds
+    Sets the colour of the bezel of the selected segment, in looks that use
+    one; nil for the colour of the theme.
+    @param aColor the colour, or nil
 */
-- (BOOL)isSelectedForSegment:(unsigned)aSegment
+- (void)setSelectedSegmentBezelColor:(CPColor)aColor
 {
-    return [[_segments objectAtIndex:aSegment] selected];
+    [_cell _setSelectedSegmentBezelColor:aColor];
 }
 
 /*!
-    Enables/disables the specified segment.
-    @param isEnabled \c YES enables the segment
-    @param aSegment the segment to enable/disable
-    @throws CPRangeException if \c aSegment is out of bounds
+    Returns what the control is for.
 */
-- (void)setEnabled:(BOOL)shouldBeEnabled forSegment:(unsigned)aSegment
+- (CPSegmentedControlRole)role
 {
-    var segment = [_segments objectAtIndex:aSegment];
-
-    if ([segment enabled] === shouldBeEnabled)
-        return;
-
-    [segment setEnabled:shouldBeEnabled];
-
-    if (shouldBeEnabled)
-        _themeStates[aSegment] = _themeStates[aSegment].without(CPThemeStateDisabled);
-    else
-        _themeStates[aSegment] = _themeStates[aSegment].and(CPThemeStateDisabled);
-
-    [self setNeedsLayout];
-    [self setNeedsDisplay:YES];
+    return [_cell _role];
 }
 
 /*!
-    Returns \c YES if the specified segment is enabled.
-    @param aSegment the segment to check
-    @throws CPRangeException if \c aSegment is out of bounds
+    Sets what the control is for.
+    @param aRole the role
 */
-- (BOOL)isEnabledForSegment:(unsigned)aSegment
+- (void)setRole:(CPSegmentedControlRole)aRole
 {
-    return [[_segments objectAtIndex:aSegment] enabled];
+    [_cell _setRole:aRole];
 }
 
 /*!
-    Sets a tag for the specified segment.
-    @param aTag the tag to set
-    @param aSegment the segment to set the tag on
+    Returns the shape of the control's border.
 */
-- (void)setTag:(int)aTag forSegment:(unsigned)aSegment
+- (CPControlBorderShape)borderShape
 {
-    [[_segments objectAtIndex:aSegment] setTag:aTag];
+    return [_cell _borderShape];
 }
 
 /*!
-    Returns the tag for the specified segment.
-    @param aSegment the segment to obtain the tag for
+    Sets the shape of the control's border.
+    @param aShape the border shape
 */
-- (int)tagForSegment:(unsigned)aSegment
+- (void)setBorderShape:(CPControlBorderShape)aShape
 {
-    return [[_segments objectAtIndex:aSegment] tag];
+    [_cell _setBorderShape:aShape];
 }
 
-// Drawings
 /*!
-    Draws the specified segment bezel
-    @param aSegment the segment to draw the bezel for
-    @param shouldHighlight \c YES highlights the bezel
+    In momentary accelerator mode, returns the value of the pressed segment:
+    1.0 while a segment is pressed, 0.0 otherwise.
+    @throws CPGenericException in any other tracking mode
 */
-- (void)drawSegmentBezel:(int)aSegment highlight:(BOOL)shouldHighlight
+/*
+    2026-12-09: Canonical AppKit raises NSGenericException outside
+    momentary accelerator mode (macOS 27.3), and reports pressure from 1.0
+    to near 2.0 where the hardware has it. See CPSegmentedCell+Tracking.j for
+    why Cappuccino reports 1.0.
+*/
+- (double)doubleValueForSelectedSegment
 {
-    if (aSegment < _themeStates.length)
-    {
-        if (shouldHighlight)
-            _themeStates[aSegment] = _themeStates[aSegment].and(CPThemeStateHighlighted);
-        else
-            _themeStates[aSegment] = _themeStates[aSegment].without(CPThemeStateHighlighted);
-    }
+    if ([self trackingMode] !== CPSegmentSwitchTrackingMomentaryAccelerator)
+        [CPException raise:CPGenericException reason:@"-doubleValueForSelectedSegment is only valid for trackingMode=CPSegmentSwitchTrackingMomentaryAccelerator"];
 
-    [self setNeedsLayout];
-    [self setNeedsDisplay:YES];
+    return [_cell _doubleValueForSelectedSegment];
 }
 
-- (float)_leftOffsetForSegment:(unsigned)segment
+// MARK: - Segment settings
+
+- (void)setWidth:(float)aWidth forSegment:(CPInteger)aSegment
 {
-    if ([[self actualTheme] isCSSBased])
-    {
-        // CSS styling
-        if (segment == 0)
-            return 0;
-
-        return [self _leftOffsetForSegment:segment - 1] + CGRectGetWidth([self frameForSegment:segment - 1]) - 2; // FIXME: -2 for collapse of borders
-    }
-    else
-    {
-        // Legacy styling
-        if (segment == 0)
-            return [self currentValueForThemeAttribute:@"bezel-inset"].left;
-
-        var thickness = [self currentValueForThemeAttribute:@"divider-thickness"];
-
-        return [self _leftOffsetForSegment:segment - 1] + CGRectGetWidth([self frameForSegment:segment - 1]) + thickness;
-    }
+    [_cell setWidth:aWidth forSegment:aSegment];
 }
 
-- (unsigned)_indexOfLastSegment
+- (float)widthForSegment:(CPInteger)aSegment
 {
-    var lastSegmentIndex = [_segments count] - 1;
-
-    if (lastSegmentIndex < 0)
-        lastSegmentIndex = 0;
-
-    return lastSegmentIndex;
+    return [_cell widthForSegment:aSegment];
 }
 
-- (CGRect)rectForEphemeralSubviewNamed:(CPString)aName
+- (void)setImage:(CPImage)anImage forSegment:(CPInteger)aSegment
 {
-    var height = [self currentValueForThemeAttribute:@"min-size"].height,
-        contentInset = [self currentValueForThemeAttribute:@"content-inset"],
-        bezelInset = [self currentValueForThemeAttribute:@"bezel-inset"],
-        bounds = [self bounds];
-
-    if (aName === "left-segment-bezel")
-    {
-        return CGRectMake(bezelInset.left, bezelInset.top, contentInset.left, height);
-    }
-    else if (aName === "right-segment-bezel")
-    {
-        // we have to FLOOR the coordinates to prevent a 1px glitch in Safari
-        return CGRectMake(FLOOR(CGRectGetWidth([self bounds]) - contentInset.right),
-                          FLOOR(bezelInset.top),
-                          FLOOR(contentInset.right),
-                          FLOOR(height));
-    }
-    else if (aName.indexOf("segment-bezel") === 0)
-    {
-        if ([[self actualTheme] isCSSBased])
-        {
-            var segment = parseInt(aName.substring("segment-bezel-".length), 10);
-
-            return [self bezelFrameForSegment:segment];
-        }
-        else
-        {
-            var segment = parseInt(aName.substring("segment-bezel-".length), 10),
-            frame = CGRectCreateCopy([self frameForSegment:segment]);
-
-            if (segment === 0)
-            {
-                frame.origin.x += contentInset.left;
-                frame.size.width -= contentInset.left;
-            }
-
-            if (segment === [self segmentCount] - 1)
-                frame.size.width = CGRectGetWidth([self bounds]) - contentInset.right - frame.origin.x;
-
-            return frame;
-        }
-    }
-    else if (aName.indexOf("divider-bezel") === 0)
-    {
-        var segment = parseInt(aName.substring("divider-bezel-".length), 10),
-            width = CGRectGetWidth([self frameForSegment:segment]),
-            left = [self _leftOffsetForSegment:segment],
-            thickness = [self currentValueForThemeAttribute:@"divider-thickness"];
-
-        return CGRectMake(left + width, bezelInset.top, thickness, height);
-    }
-    else if (aName.indexOf("segment-content") === 0)
-    {
-        var segment = parseInt(aName.substring("segment-content-".length), 10);
-
-        return [self contentFrameForSegment:segment];
-    }
-
-    return [super rectForEphemeralSubviewNamed:aName];
+    [_cell setImage:anImage forSegment:aSegment];
 }
 
-- (CPView)createEphemeralSubviewNamed:(CPString)aName
+- (CPImage)imageForSegment:(CPInteger)aSegment
 {
-    if ([aName hasPrefix:@"segment-content"])
-    {
-        var view = [[_CPImageAndTextView alloc] initWithFrame:CGRectMakeZero()];
-        [view _setUsesSingleLineMode:YES];
-
-        return view;
-    }
-
-    return [[CPView alloc] initWithFrame:CGRectMakeZero()];
+    return [_cell imageForSegment:aSegment];
 }
+
+- (void)setImageScaling:(CPImageScaling)aScaling forSegment:(CPInteger)aSegment
+{
+    [_cell setImageScaling:aScaling forSegment:aSegment];
+}
+
+- (CPImageScaling)imageScalingForSegment:(CPInteger)aSegment
+{
+    return [_cell imageScalingForSegment:aSegment];
+}
+
+- (void)setLabel:(CPString)aLabel forSegment:(CPInteger)aSegment
+{
+    [_cell setLabel:aLabel forSegment:aSegment];
+}
+
+- (CPString)labelForSegment:(CPInteger)aSegment
+{
+    return [_cell labelForSegment:aSegment];
+}
+
+- (void)setMenu:(CPMenu)aMenu forSegment:(CPInteger)aSegment
+{
+    [_cell setMenu:aMenu forSegment:aSegment];
+}
+
+- (CPMenu)menuForSegment:(CPInteger)aSegment
+{
+    return [_cell menuForSegment:aSegment];
+}
+
+- (void)setShowsMenuIndicator:(BOOL)shouldShow forSegment:(CPInteger)aSegment
+{
+    [_cell _setShowsMenuIndicator:shouldShow forSegment:aSegment];
+}
+
+- (BOOL)showsMenuIndicatorForSegment:(CPInteger)aSegment
+{
+    return [_cell _showsMenuIndicatorForSegment:aSegment];
+}
+
+- (void)setSelected:(BOOL)isSelected forSegment:(CPInteger)aSegment
+{
+    [_cell setSelected:isSelected forSegment:aSegment];
+}
+
+- (BOOL)isSelectedForSegment:(CPInteger)aSegment
+{
+    return [_cell isSelectedForSegment:aSegment];
+}
+
+- (void)setEnabled:(BOOL)isEnabled forSegment:(CPInteger)aSegment
+{
+    [_cell setEnabled:isEnabled forSegment:aSegment];
+}
+
+- (BOOL)isEnabledForSegment:(CPInteger)aSegment
+{
+    return [_cell isEnabledForSegment:aSegment];
+}
+
+- (void)setToolTip:(CPString)aToolTip forSegment:(CPInteger)aSegment
+{
+    [_cell setToolTip:aToolTip forSegment:aSegment];
+}
+
+- (CPString)toolTipForSegment:(CPInteger)aSegment
+{
+    return [_cell toolTipForSegment:aSegment];
+}
+
+- (void)setTag:(CPInteger)aTag forSegment:(CPInteger)aSegment
+{
+    [_cell setTag:aTag forSegment:aSegment];
+}
+
+- (CPInteger)tagForSegment:(CPInteger)aSegment
+{
+    return [_cell tagForSegment:aSegment];
+}
+
+- (void)setAlignment:(CPTextAlignment)anAlignment forSegment:(CPInteger)aSegment
+{
+    [_cell _setAlignment:anAlignment forSegment:aSegment];
+}
+
+- (CPTextAlignment)alignmentForSegment:(CPInteger)aSegment
+{
+    return [_cell _alignmentForSegment:aSegment];
+}
+
+// MARK: - Drawing and tracking
 
 - (void)layoutSubviews
 {
-    if ([self segmentCount] <= 0)
-        return;
-
-    // Check for HUD state globally
-    var isHUD = [self hasThemeState:CPThemeStateHUD];
-
-    if ([[self actualTheme] isCSSBased])
-    {
-        // CSS Styling
-
-        var isDisabled         = [self hasThemeState:CPThemeStateDisabled],
-            isControlSizeSmall = [self hasThemeState:CPThemeStateControlSizeSmall],
-            isControlSizeMini  = [self hasThemeState:CPThemeStateControlSizeMini],
-            isKeyWindow        = [self hasThemeState:CPThemeStateKeyWindow];
-
-        for (var i = 0, count = _themeStates.length; i < count; i++)
-        {
-            var themeState = _themeStates[i];
-
-            themeState = isDisabled ? themeState.and(CPThemeStateDisabled) : themeState;
-
-            if (isControlSizeSmall)
-                themeState = themeState.and(CPThemeStateControlSizeSmall);
-            else if (isControlSizeMini)
-                themeState = themeState.and(CPThemeStateControlSizeMini);
-
-            // Apply HUD state to lookup
-            if (isHUD)
-                themeState = themeState.and(CPThemeStateHUD);
-
-            themeState = isKeyWindow ? themeState.and(CPThemeStateKeyWindow) : themeState;
-
-            var bezelColor,
-                segment = _segments[i],
-                bezelView = [self layoutEphemeralSubviewNamed:"segment-bezel-" + i
-                                                   positioned:CPWindowBelow
-                              relativeToEphemeralSubviewNamed:nil],
-                contentView = [self layoutEphemeralSubviewNamed:@"segment-content-" + i
-                                                     positioned:CPWindowAbove
-                                relativeToEphemeralSubviewNamed:"segment-bezel-" + i];
-
-            if (i == 0)
-                bezelColor = [self valueForThemeAttribute:@"left-segment-bezel-color" inState:themeState];
-            else if (i < count - 1)
-                bezelColor = [self valueForThemeAttribute:@"center-segment-bezel-color" inState:themeState];
-            else
-                bezelColor = [self valueForThemeAttribute:@"right-segment-bezel-color" inState:themeState];
-
-            [bezelView setBackgroundColor:bezelColor];
-
-            // Trick : Put selected segments over unselected ones to automaticaly manage borders
-
-            if (CPDOMAvailable)
-            {
-                contentView._DOMElement.style.zIndex = ([segment selected] ? 1 : 0);
-                bezelView._DOMElement.style.zIndex   = ([segment selected] ? 1 : 0);
-            }
-
-            [contentView setText:[segment label]];
-            [contentView setImage:[segment image]];
-
-            [contentView setFont:[self valueForThemeAttribute:@"font" inState:themeState]];
-            [contentView setTextColor:[self valueForThemeAttribute:@"text-color" inState:([segment enabled] ? themeState : themeState.and(CPThemeStateDisabled))]];
-            [contentView setAlignment:[self valueForThemeAttribute:@"alignment" inState:themeState]];
-            [contentView setVerticalAlignment:[self valueForThemeAttribute:@"vertical-alignment" inState:themeState]];
-            [contentView setLineBreakMode:[self valueForThemeAttribute:@"line-break-mode" inState:themeState]];
-            [contentView setTextShadowColor:[self valueForThemeAttribute:@"text-shadow-color" inState:themeState]];
-            [contentView setTextShadowOffset:[self valueForThemeAttribute:@"text-shadow-offset" inState:themeState]];
-            [contentView setImageScaling:[self valueForThemeAttribute:@"image-scaling" inState:themeState]];
-
-            if ([segment image] && [segment label])
-                [contentView setImagePosition:[self valueForThemeAttribute:@"image-position" inState:themeState]];
-            else if ([segment image])
-                [contentView setImagePosition:CPImageOnly];
-        }
-    }
-    else
-    {
-        // Legacy (Canvas) Styling
-        var themeState = _themeStates[0],
-            isDisabled = [self hasThemeState:CPThemeStateDisabled],
-            isControlSizeSmall = [self hasThemeState:CPThemeStateControlSizeSmall],
-            isControlSizeMini = [self hasThemeState:CPThemeStateControlSizeMini];
-
-        themeState = isDisabled ? themeState.and(CPThemeStateDisabled) : themeState;
-
-        if (isControlSizeSmall)
-            themeState = themeState.and(CPThemeStateControlSizeSmall);
-        else if (isControlSizeMini)
-            themeState = themeState.and(CPThemeStateControlSizeMini);
-
-        // Apply HUD state to Left Cap
-        if (isHUD)
-            themeState = themeState.and(CPThemeStateHUD);
-
-        var leftCapColor = [self valueForThemeAttribute:@"left-segment-bezel-color"
-                                                inState:themeState],
-
-            leftBezelView = [self layoutEphemeralSubviewNamed:@"left-segment-bezel"
-                                                   positioned:CPWindowBelow
-                              relativeToEphemeralSubviewNamed:nil];
-
-        [leftBezelView setBackgroundColor:leftCapColor];
-
-        var themeState = _themeStates[_themeStates.length - 1];
-
-        themeState = isDisabled ? themeState.and(CPThemeStateDisabled) : themeState;
-
-        if (isControlSizeSmall)
-            themeState = themeState.and(CPThemeStateControlSizeSmall);
-        else if (isControlSizeMini)
-            themeState = themeState.and(CPThemeStateControlSizeMini);
-
-        // Apply HUD state to Right Cap
-        if (isHUD)
-            themeState = themeState.and(CPThemeStateHUD);
-
-        var rightCapColor = [self valueForThemeAttribute:@"right-segment-bezel-color"
-                                                 inState:themeState],
-
-            rightBezelView = [self layoutEphemeralSubviewNamed:@"right-segment-bezel"
-                                                    positioned:CPWindowBelow
-                               relativeToEphemeralSubviewNamed:nil];
-
-        [rightBezelView setBackgroundColor:rightCapColor];
-
-        for (var i = 0, count = _themeStates.length; i < count; i++)
-        {
-            var themeState = _themeStates[i];
-
-            themeState = isDisabled ? themeState.and(CPThemeStateDisabled) : themeState;
-
-            if (isControlSizeSmall)
-                themeState = themeState.and(CPThemeStateControlSizeSmall);
-            else if (isControlSizeMini)
-                themeState = themeState.and(CPThemeStateControlSizeMini);
-
-            // Apply HUD state to Center Segments
-            if (isHUD)
-                themeState = themeState.and(CPThemeStateHUD);
-
-            var bezelColor = [self valueForThemeAttribute:@"center-segment-bezel-color"
-                                                  inState:themeState],
-
-                bezelView = [self layoutEphemeralSubviewNamed:"segment-bezel-" + i
-                                                   positioned:CPWindowBelow
-                              relativeToEphemeralSubviewNamed:nil];
-
-            [bezelView setBackgroundColor:bezelColor];
-
-            // layout image/title views
-            var segment = _segments[i],
-                contentView = [self layoutEphemeralSubviewNamed:@"segment-content-" + i
-                                                     positioned:CPWindowAbove
-                                relativeToEphemeralSubviewNamed:@"segment-bezel-" + i];
-
-            [contentView setText:[segment label]];
-            [contentView setImage:[segment image]];
-
-            [contentView setFont:[self valueForThemeAttribute:@"font" inState:themeState]];
-            [contentView setTextColor:[self valueForThemeAttribute:@"text-color" inState:themeState]];
-            [contentView setAlignment:[self valueForThemeAttribute:@"alignment" inState:themeState]];
-            [contentView setVerticalAlignment:[self valueForThemeAttribute:@"vertical-alignment" inState:themeState]];
-            [contentView setLineBreakMode:[self valueForThemeAttribute:@"line-break-mode" inState:themeState]];
-            [contentView setTextShadowColor:[self valueForThemeAttribute:@"text-shadow-color" inState:themeState]];
-            [contentView setTextShadowOffset:[self valueForThemeAttribute:@"text-shadow-offset" inState:themeState]];
-            [contentView setImageScaling:[self valueForThemeAttribute:@"image-scaling" inState:themeState]];
-
-            if ([segment image] && [segment label])
-                [contentView setImagePosition:[self valueForThemeAttribute:@"image-position" inState:themeState]];
-            else if ([segment image])
-                [contentView setImagePosition:CPImageOnly];
-
-            if (i == count - 1)
-                continue;
-
-
-            var borderState = _themeStates[i].and(_themeStates[i + 1]);
-
-            borderState = isDisabled ? borderState.and(CPThemeStateDisabled) : borderState;
-
-            if (isControlSizeSmall)
-                borderState = borderState.and(CPThemeStateControlSizeSmall);
-            else if (isControlSizeMini)
-                borderState = borderState.and(CPThemeStateControlSizeMini);
-
-            // Apply HUD state to Dividers
-            if (isHUD)
-                borderState = borderState.and(CPThemeStateHUD);
-
-            var borderColor = [self valueForThemeAttribute:@"divider-bezel-color"
-                                                   inState:borderState],
-
-            borderView = [self layoutEphemeralSubviewNamed:"divider-bezel-" + i
-                                                positioned:CPWindowBelow
-                           relativeToEphemeralSubviewNamed:nil];
-
-            [borderView setBackgroundColor:borderColor];
-        }
-    }
+    [_cell drawWithFrame:[self bounds] inView:self];
 }
 
-
-/*!
-    Draws the specified segment
-    @param aSegment the segment to draw
-    @param shouldHighlight \c YES highlights the bezel
+/*
+    The cell adds its own cursor rectangle, as NSControl has its cell do.
 */
-- (void)drawSegment:(int)aSegment highlight:(BOOL)shouldHighlight
+- (void)resetCursorRects
 {
-}
-
-/*! @ignore */
-- (void)tile
-{
-    [self tileWithChangedSegment:0];
-}
-
-/*! @ignore */
-- (void)tileWithChangedSegment:(CPInteger)aSegment
-{
-    var segmentCount = [self segmentCount];
-
-    // Corner case: when segmentCount == 0 and aSegment == 0, we do not return here because we still need to set the new frameSize bellow.
-    if (aSegment < 0 || (segmentCount > 0 && aSegment >= segmentCount))
-        return;
-
-    var width = 0;
-
-    if (segmentCount > 0)
-    {
-        // Invalidate frames for segments on the right. They will be lazily computed by -frameForSegment:.
-        for (var i = aSegment; i < segmentCount; i++)
-            [_segments[i] setFrame:CGRectMakeZero()];
-
-        width = CGRectGetMaxX([self frameForSegment:(segmentCount - 1)]);
-    }
-
-    [self setFrameSize:CGSizeMake(width, CGRectGetHeight([self frame]))];
-
-    [self setNeedsLayout];
-    [self setNeedsDisplay:YES];
-}
-
-/*!
-    Returns the bounding rectangle for the specified segment.
-    @param aSegment the segment to get the rectangle for
-*/
-- (CGRect)frameForSegment:(unsigned)aSegment
-{
-    var segment = [_segments objectAtIndex:aSegment],
-        frame = [segment frame];
-
-    if (CGRectEqualToRect(frame, CGRectMakeZero()))
-    {
-        frame = [self bezelFrameForSegment:aSegment];
-        [segment setFrame:frame];
-    }
-
-    return frame;
-}
-
-- (CGRect)bezelFrameForSegment:(unsigned)aSegment
-{
-    var left = [self _leftOffsetForSegment:aSegment],
-        top = [self currentValueForThemeAttribute:@"bezel-inset"].top,
-        width = [self widthForSegment:aSegment],
-        height = [self currentValueForThemeAttribute:@"min-size"].height;
-
-    if (width == 0)
-    {
-        var themeState = _themeState.hasThemeState(CPThemeStateDisabled) ? _themeStates[aSegment].and(CPThemeStateDisabled) : _themeStates[aSegment],
-            contentInset = [self valueForThemeAttribute:@"content-inset" inState:themeState],
-            contentInsetWidth = contentInset.left + contentInset.right,
-
-            segment = _segments[aSegment],
-            label = [segment label],
-            image = [segment image];
-
-        contentInsetWidth += ([[self actualTheme] isCSSBased] && ((aSegment == 0) || (aSegment == [self _indexOfLastSegment])) ? [self valueForThemeAttribute:@"divider-thickness" inState:themeState] : 0);
-
-        // add 1 pixel to account for possible fractional pixels at right edge
-        width = CEIL((label ? [label sizeWithFont:[self font]].width + 1: 4.0) + (image ? [image size].width : 0) + contentInsetWidth);
-    }
-
-    return CGRectMake(left, top, width, height);
-}
-
-- (CGRect)contentFrameForSegment:(unsigned)aSegment
-{
-    if ([[self actualTheme] isCSSBased])
-    {
-        var bezelFrame = [self bezelFrameForSegment:aSegment],
-            contentInset = [self currentValueForThemeAttribute:@"content-inset"];
-
-        return CGRectInsetByInset(bezelFrame, contentInset);
-    }
-
-    var height = [self currentValueForThemeAttribute:@"min-size"].height,
-        contentInset = [self currentValueForThemeAttribute:@"content-inset"],
-        width = CGRectGetWidth([self frameForSegment:aSegment]),
-        left = [self _leftOffsetForSegment:aSegment];
-
-    return CGRectMake(left + contentInset.left, contentInset.top, width - contentInset.left - contentInset.right, height - contentInset.top - contentInset.bottom);
-}
-
-- (CGSize)_minimumFrameSize
-{
-    // The current width is always the minimum width.
-    return CGSizeMake(CGRectGetWidth([self frame]), [self currentValueForThemeAttribute:@"min-size"].height);
-}
-
-/*!
-    Returns the segment that is hit by the specified point.
-    @param aPoint the point to test for a segment hit
-    @return the intersecting segment
-*/
-- (unsigned)testSegment:(CGPoint)aPoint
-{
-    var location = [self convertPoint:aPoint fromView:nil],
-        count = [self segmentCount];
-
-    while (count--)
-        if (CGRectContainsPoint([self frameForSegment:count], aPoint))
-            return count;
-
-    if ([self segmentCount])
-    {
-        var adjustedLastFrame = CGRectCreateCopy([self frameForSegment:(_segments.length - 1)]);
-        adjustedLastFrame.size.width = CGRectGetWidth([self bounds]) - adjustedLastFrame.origin.x;
-
-        if (CGRectContainsPoint(adjustedLastFrame, aPoint))
-            return [self segmentCount] - 1;
-    }
-
-    return -1;
+    [_cell resetCursorRect:[self bounds] inView:self];
 }
 
 - (void)mouseDown:(CPEvent)anEvent
@@ -1010,100 +605,311 @@
     if (![self isEnabled])
         return;
 
-    [self trackSegment:anEvent];
+    [_cell trackMouse:anEvent inRect:[self bounds] ofView:self untilMouseUp:[[_cell class] prefersTrackingUntilMouseUp]];
 }
 
-// FIXME: this should be fixed way up in cpbutton/cpcontrol.
-- (void)mouseUp:(CPEvent)anEvent
+/*
+    The cell's tracking ended. It tracks until the release, so the control
+    has nothing left to track.
+*/
+- (void)_cell:(CPCell)aCell didStopTrackingWithResult:(BOOL)aResult mouseIsUp:(BOOL)mouseIsUp
+{
+}
+
+- (void)viewWillMoveToWindow:(CPWindow)aWindow
+{
+    [_cell _cancelTracking];
+    [super viewWillMoveToWindow:aWindow];
+}
+
+// MARK: - Kept for compatibility
+
+/*!
+    Returns the tag of the selected segment, or -1 if no segment is
+    selected. Kept for compatibility; canonical AppKit has no such method.
+*/
+- (int)selectedTag
+{
+    var segment = [self selectedSegment];
+
+    return segment === -1 ? -1 : [self tagForSegment:segment];
+}
+
+/*!
+    Returns a description of each segment, as an object with the
+    properties label, image, menu, selected, enabled, tag, width and frame.
+    The objects are copies; a change to one does not reach the control.
+    Kept for compatibility.
+*/
+- (CPArray)segments
+{
+    var segments = [];
+
+    for (var i = 0, count = [self segmentCount]; i < count; i++)
+    {
+        var segment = [[_CPSegmentItem alloc] init];
+
+        [segment setLabel:[self labelForSegment:i]];
+        [segment setImage:[self imageForSegment:i]];
+        [segment setMenu:[self menuForSegment:i]];
+        [segment setSelected:[self isSelectedForSegment:i]];
+        [segment setEnabled:[self isEnabledForSegment:i]];
+        [segment setTag:[self tagForSegment:i]];
+        [segment setWidth:[self widthForSegment:i]];
+        [segment setFrame:[self frameForSegment:i]];
+
+        segments.push(segment);
+    }
+
+    return segments;
+}
+
+/*!
+    Replaces the segments with segments described by the objects of an
+    array, as -segments returns them. Kept for compatibility.
+    @param segments objects with the properties of -segments
+*/
+- (void)setSegments:(CPArray)segments
+{
+    [self setSegmentCount:0];
+    [self insertSegments:segments atIndexes:[CPIndexSet indexSetWithIndexesInRange:CPMakeRange(0, [segments count])]];
+}
+
+/*!
+    Inserts segments described by the objects of an array, as -segments
+    returns them, at indexes. Kept for compatibility.
+    @param segments objects with the properties of -segments
+    @param indices the indexes of the new segments
+*/
+- (void)insertSegments:(CPArray)segments atIndexes:(CPIndexSet)indices
+{
+    if ([segments count] === 0)
+        return;
+
+    [_cell _insertSegmentsAtIndexes:indices];
+
+    var control = self,
+        i = 0;
+
+    [indices enumerateIndexesUsingBlock:function(anIndex, stop)
+    {
+        [control _setSegmentAtIndex:anIndex fromDescription:segments[i++]];
+    }];
+}
+
+/*
+    Gives the segment at anIndex the settings of aDescription, an object
+    with the properties of -segments.
+*/
+- (void)_setSegmentAtIndex:(CPInteger)anIndex fromDescription:(id)aDescription
+{
+    if ([aDescription respondsToSelector:@selector(label)])
+        [self setLabel:[aDescription label] forSegment:anIndex];
+
+    if ([aDescription respondsToSelector:@selector(image)])
+        [self setImage:[aDescription image] forSegment:anIndex];
+
+    if ([aDescription respondsToSelector:@selector(menu)])
+        [self setMenu:[aDescription menu] forSegment:anIndex];
+
+    if ([aDescription respondsToSelector:@selector(enabled)])
+        [self setEnabled:[aDescription enabled] forSegment:anIndex];
+
+    if ([aDescription respondsToSelector:@selector(tag)])
+        [self setTag:[aDescription tag] forSegment:anIndex];
+
+    if ([aDescription respondsToSelector:@selector(width)])
+        [self setWidth:[aDescription width] forSegment:anIndex];
+
+    if ([aDescription respondsToSelector:@selector(selected)] && [aDescription selected])
+        [self setSelected:YES forSegment:anIndex];
+}
+
+/*!
+    Removes the segments at indexes. Kept for compatibility.
+    @param indices the indexes of the segments to remove
+*/
+- (void)removeSegmentsAtIndexes:(CPIndexSet)indices
+{
+    if ([indices count] === 0)
+        return;
+
+    [_cell _removeSegmentsAtIndexes:indices];
+}
+
+/*!
+    Returns the frame of a segment's bezel, in the control's coordinates.
+    Kept for compatibility.
+    @param aSegment the index of the segment
+*/
+- (CGRect)frameForSegment:(unsigned)aSegment
+{
+    return [self bezelFrameForSegment:aSegment];
+}
+
+/*!
+    Returns the frame of a segment's bezel, in the control's coordinates.
+    Kept for compatibility.
+    @param aSegment the index of the segment
+*/
+- (CGRect)bezelFrameForSegment:(unsigned)aSegment
+{
+    var cell = _cell,
+        bounds = [self bounds],
+        view = self;
+
+    return [_cell _performWithActiveView:self function:function()
+    {
+        var frames = [cell _segmentFramesInFrame:bounds inView:view];
+
+        return frames[aSegment] || CGRectMakeZero();
+    }];
+}
+
+/*!
+    Returns the frame of a segment's content, in the control's coordinates.
+    Kept for compatibility.
+    @param aSegment the index of the segment
+*/
+- (CGRect)contentFrameForSegment:(unsigned)aSegment
+{
+    var cell = _cell,
+        bezelFrame = [self bezelFrameForSegment:aSegment],
+        view = self;
+
+    return [_cell _performWithActiveView:self function:function()
+    {
+        return [cell _contentFrameForSegment:aSegment bezelFrame:bezelFrame inView:view];
+    }];
+}
+
+/*!
+    Returns the index of the segment at aPoint, in the control's
+    coordinates, or -1. Kept for compatibility.
+    @param aPoint the point
+*/
+- (unsigned)testSegment:(CGPoint)aPoint
+{
+    var cell = _cell,
+        bounds = [self bounds],
+        view = self;
+
+    return [_cell _performWithActiveView:self function:function()
+    {
+        return [cell _segmentAtPoint:aPoint inFrame:bounds view:view];
+    }];
+}
+
+/*!
+    Lays the segments out again. Kept for compatibility; it does not resize
+    the control (see -sizeToFit).
+*/
+- (void)tile
+{
+    [self setNeedsLayout];
+}
+
+/*!
+    Lays the segments out again. Kept for compatibility; it does not resize
+    the control (see -sizeToFit).
+    @param aSegment ignored
+*/
+- (void)tileWithChangedSegment:(CPInteger)aSegment
+{
+    [self setNeedsLayout];
+}
+
+/*!
+    Starts tracking a press. Kept for compatibility; -mouseDown: calls the
+    cell itself.
+    @param anEvent the event of the press
+*/
+- (void)trackSegment:(CPEvent)anEvent
+{
+    if ([anEvent type] === CPLeftMouseDown)
+        [self mouseDown:anEvent];
+}
+
+/*!
+    Highlights a segment, or removes the highlight. Kept for compatibility,
+    for controls that track the pointer themselves.
+    @param aSegment the index of the segment
+    @param shouldHighlight YES to highlight it
+*/
+- (void)drawSegmentBezel:(int)aSegment highlight:(BOOL)shouldHighlight
+{
+    [_cell _setTrackedSegment:shouldHighlight ? aSegment : -1];
+}
+
+/*!
+    Does nothing; the cell draws every segment. Kept for compatibility.
+*/
+- (void)drawSegment:(int)aSegment highlight:(BOOL)shouldHighlight
 {
 }
 
 /*!
-    Handles events for the segment
-    @param anEvent the event to handle
+    Returns YES while the control tracks a press. Kept for compatibility.
 */
-- (void)trackSegment:(CPEvent)anEvent
+- (BOOL)isTracking
 {
-    var type = [anEvent type],
-        location = [self convertPoint:[anEvent locationInWindow] fromView:nil];
-
-    if (type == CPLeftMouseUp)
-    {
-        if (_trackingSegment == -1)
-            return;
-
-        if (_trackingSegment === [self testSegment:location])
-        {
-            if (_trackingMode == CPSegmentSwitchTrackingSelectAny)
-            {
-                [self setSelected:![self isSelectedForSegment:_trackingSegment] forSegment:_trackingSegment];
-
-                // With ANY, _selectedSegment means last pressed.
-                _selectedSegment = _trackingSegment;
-            }
-            else
-                [self setSelected:YES forSegment:_trackingSegment];
-
-            [self sendAction:[self action] to:[self target]];
-
-            if (_trackingMode == CPSegmentSwitchTrackingMomentary)
-            {
-                [self setSelected:NO forSegment:_trackingSegment];
-
-                _selectedSegment = CPNotFound;
-            }
-        }
-
-        [self drawSegmentBezel:_trackingSegment highlight:NO];
-
-        _trackingSegment = -1;
-
-        return;
-    }
-
-    if (type == CPLeftMouseDown)
-    {
-        var trackingSegment = [self testSegment:location];
-        if (trackingSegment > -1 && [self isEnabledForSegment:trackingSegment])
-        {
-            _trackingHighlighted = YES;
-            _trackingSegment = trackingSegment;
-            [self drawSegmentBezel:_trackingSegment highlight:YES];
-        }
-    }
-
-    else if (type == CPLeftMouseDragged)
-    {
-        if (_trackingSegment == -1)
-            return;
-
-        var highlighted = [self testSegment:location] === _trackingSegment;
-
-        if (highlighted != _trackingHighlighted)
-        {
-            _trackingHighlighted = highlighted;
-
-            [self drawSegmentBezel:_trackingSegment highlight:_trackingHighlighted];
-        }
-    }
-
-    [CPApp setTarget:self selector:@selector(trackSegment:) forNextEventMatchingMask:CPLeftMouseDraggedMask | CPLeftMouseUpMask untilDate:nil inMode:nil dequeue:YES];
+    return [_cell _isTracking];
 }
 
-- (void)setFont:(CPFont)aFont
+/*!
+    Returns the frame of an ephemeral subview. The control has none of its
+    own; the cell draws into the control's element. Kept for compatibility.
+*/
+- (CGRect)rectForEphemeralSubviewNamed:(CPString)aName
 {
-    [super setFont:aFont];
+    return [super rectForEphemeralSubviewNamed:aName];
+}
 
-    [self tile];
+/*!
+    Creates an ephemeral subview. The control has none of its own. Kept for
+    compatibility.
+*/
+- (CPView)createEphemeralSubviewNamed:(CPString)aName
+{
+    return [super createEphemeralSubviewNamed:aName];
+}
+
+/*
+    Kept for compatibility: the earlier form tracked through -mouseDown:
+    and a no-op -mouseUp:.
+*/
+- (void)mouseUp:(CPEvent)anEvent
+{
+}
+
+/*
+    Selects the first segment with a label. Used by the selected label
+    binding.
+*/
+- (BOOL)_selectSegmentWithLabel:(CPString)aLabel
+{
+    for (var i = 0, count = [self segmentCount]; i < count; i++)
+    {
+        if ([self labelForSegment:i] == aLabel)
+        {
+            [self setSelectedSegment:i];
+            return YES;
+        }
+    }
+
+    return NO;
 }
 
 @end
 
-var CPSegmentedControlSegmentsKey       = "CPSegmentedControlSegmentsKey",
-    CPSegmentedControlSelectedKey       = "CPSegmentedControlSelectedKey",
-    CPSegmentedControlSegmentStyleKey   = "CPSegmentedControlSegmentStyleKey",
-    CPSegmentedControlTrackingModeKey   = "CPSegmentedControlTrackingModeKey";
+var CPSegmentedControlCellKey = @"CPSegmentedControlCellKey";
 
+/*
+    2026-12-09: The control archives its cell, which holds the segments and
+    their settings, as canonical AppKit's control does. Archives of the
+    earlier form, which held the segments themselves, are not read: a cib is
+    a build product, rebuilt with the current nib2cib.
+*/
 @implementation CPSegmentedControl (CPCoding)
 
 - (id)initWithCoder:(CPCoder)aCoder
@@ -1111,65 +917,7 @@ var CPSegmentedControlSegmentsKey       = "CPSegmentedControlSegmentsKey",
     self = [super initWithCoder:aCoder];
 
     if (self)
-    {
-        var frame = [self frame],
-            originalWidth = frame.size.width;
-
-        frame.size.width = 0;
-
-        [self setFrame:frame];
-
-        _segments       = [aCoder decodeObjectForKey:CPSegmentedControlSegmentsKey];
-        _segmentStyle   = [aCoder decodeIntForKey:CPSegmentedControlSegmentStyleKey];
-        _themeStates  = [];
-
-        if ([aCoder containsValueForKey:CPSegmentedControlSelectedKey])
-            _selectedSegment = [aCoder decodeIntForKey:CPSegmentedControlSelectedKey];
-        else
-            _selectedSegment = CPNotFound;
-
-        if ([aCoder containsValueForKey:CPSegmentedControlTrackingModeKey])
-            _trackingMode = [aCoder decodeIntForKey:CPSegmentedControlTrackingModeKey];
-        else
-            _trackingMode = CPSegmentSwitchTrackingSelectOne;
-
-        // Here we update the themeStates array for each segments to know if there are selected or not
-        for (var i = 0; i < [self segmentCount]; i++)
-            _themeStates[i] = [_segments[i] selected] ? CPThemeStateSelected : CPThemeStateNormal;
-
-        [self tile];
-
-        var thickness = [self currentValueForThemeAttribute:@"divider-thickness"],
-            dividerExtraSpace = ([_segments count] - 1) * thickness,
-            difference = MAX(originalWidth - [self frame].size.width - dividerExtraSpace, 0.0),
-            remainingWidth = FLOOR(difference / [self segmentCount]),
-            widthOfAllSegments = 0;
-
-        // We do this in a second loop because it relies on all the themeStates being set first
-        for (var i = 0; i < [self segmentCount]; i++)
-        {
-            var frame = [_segments[i] frame];
-            frame.size.width += remainingWidth;
-
-            widthOfAllSegments += CGRectGetWidth(frame);
-        }
-
-        // Here we handle the leftovers pixel, and we will add one pixel to each segment cell till we have the same size as the originalSize.
-        // This is needed to have a perfect/same alignment between our application and xCode.
-        var leftOversPixel = originalWidth - (widthOfAllSegments + dividerExtraSpace);
-
-        // Make sure we don't make an out of range
-        if (leftOversPixel < [self segmentCount] - 1)
-        {
-            for (var i = 0; i < leftOversPixel; i++)
-            {
-                [_segments[i] frame].size.width += 1;
-            }
-        }
-
-        [self setFrameSize:CGSizeMake(originalWidth, CGRectGetHeight([self frame]))];
-        [self tile];
-    }
+        [self setCell:[aCoder decodeObjectForKey:CPSegmentedControlCellKey] || [[[[self class] cellClass] alloc] init]];
 
     return self;
 }
@@ -1178,10 +926,7 @@ var CPSegmentedControlSegmentsKey       = "CPSegmentedControlSegmentsKey",
 {
     [super encodeWithCoder:aCoder];
 
-    [aCoder encodeObject:_segments forKey:CPSegmentedControlSegmentsKey];
-    [aCoder encodeInt:_selectedSegment forKey:CPSegmentedControlSelectedKey];
-    [aCoder encodeInt:_segmentStyle forKey:CPSegmentedControlSegmentStyleKey];
-    [aCoder encodeInt:_trackingMode forKey:CPSegmentedControlTrackingModeKey];
+    [aCoder encodeObject:_cell forKey:CPSegmentedControlCellKey];
 }
 
 @end
@@ -1208,7 +953,7 @@ var CPSegmentedControlSegmentsKey       = "CPSegmentedControlSegmentsKey",
 
 - (void)bind:(CPString)aBinding toObject:(id)anObject withKeyPath:(CPString)aKeyPath options:(CPDictionary)options
 {
-    if ([[self class] _isSelectionBinding:aBinding] && _trackingMode !== CPSegmentSwitchTrackingSelectOne)
+    if ([[self class] _isSelectionBinding:aBinding] && [self trackingMode] !== CPSegmentSwitchTrackingSelectOne)
     {
         CPLog.warn("Binding " + aBinding + " needs CPSegmentSwitchTrackingSelectOne tracking mode");
         return;
@@ -1272,6 +1017,11 @@ var CPSegmentedControlNoSelectionPlaceholder = "CPSegmentedControlNoSelectionPla
 
 @end
 
+/*
+    The description of a segment that -segments returns and that
+    -setSegments: and -insertSegments:atIndexes: take. Kept for
+    compatibility; nib2cib also builds these from the segments of a xib.
+*/
 @implementation _CPSegmentItem : CPObject
 {
     CPImage     image       @accessors;
@@ -1300,49 +1050,6 @@ var CPSegmentedControlNoSelectionPlaceholder = "CPSegmentedControlNoSelectionPla
         frame        = CGRectMakeZero();
     }
     return self;
-}
-
-@end
-
-var CPSegmentItemImageKey       = "CPSegmentItemImageKey",
-    CPSegmentItemLabelKey       = "CPSegmentItemLabelKey",
-    CPSegmentItemMenuKey        = "CPSegmentItemMenuKey",
-    CPSegmentItemSelectedKey    = "CPSegmentItemSelectedKey",
-    CPSegmentItemEnabledKey     = "CPSegmentItemEnabledKey",
-    CPSegmentItemTagKey         = "CPSegmentItemTagKey",
-    CPSegmentItemWidthKey       = "CPSegmentItemWidthKey";
-
-@implementation _CPSegmentItem (CPCoding)
-
-- (id)initWithCoder:(CPCoder)aCoder
-{
-    self = [super init];
-
-    if (self)
-    {
-        image        = [aCoder decodeObjectForKey:CPSegmentItemImageKey];
-        label        = [aCoder decodeObjectForKey:CPSegmentItemLabelKey];
-        menu         = [aCoder decodeObjectForKey:CPSegmentItemMenuKey];
-        selected     = [aCoder decodeBoolForKey:CPSegmentItemSelectedKey];
-        enabled      = [aCoder decodeBoolForKey:CPSegmentItemEnabledKey];
-        tag          = [aCoder decodeIntForKey:CPSegmentItemTagKey];
-        width        = [aCoder decodeFloatForKey:CPSegmentItemWidthKey];
-
-        frame        = CGRectMakeZero();
-    }
-
-    return self;
-}
-
-- (void)encodeWithCoder:(CPCoder)aCoder
-{
-    [aCoder encodeObject:image  forKey:CPSegmentItemImageKey];
-    [aCoder encodeObject:label  forKey:CPSegmentItemLabelKey];
-    [aCoder encodeObject:menu   forKey:CPSegmentItemMenuKey];
-    [aCoder encodeBool:selected forKey:CPSegmentItemSelectedKey];
-    [aCoder encodeBool:enabled  forKey:CPSegmentItemEnabledKey];
-    [aCoder encodeInt:tag       forKey:CPSegmentItemTagKey];
-    [aCoder encodeFloat:width   forKey:CPSegmentItemWidthKey];
 }
 
 @end

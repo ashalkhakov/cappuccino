@@ -264,6 +264,68 @@ function _CPSegmentedCellRaiseRange(aCell, aSelectorName, anIndex, aBound)
     [self _updateControlView];
 }
 
+/*
+    Inserts new segments with default settings at each index of
+    someIndexes, as -[CPArray insertObjects:atIndexes:] places objects. The
+    index that -selectedSegment stores moves with its segment.
+
+    2026-12-09: Canonical NSSegmentedCell can only add segments at the end
+    (-setSegmentCount:). CPSegmentedControl keeps the
+    -insertSegments:atIndexes: of its earlier form for compatibility, and
+    uses this method for it.
+*/
+- (void)_insertSegmentsAtIndexes:(CPIndexSet)someIndexes
+{
+    if (_segments.length + [someIndexes count] > CPSegmentedCellMaximumSegmentCount)
+        _CPSegmentedCellRaiseRange(self, @"_insertSegmentsAtIndexes:", _segments.length + [someIndexes count], CPSegmentedCellMaximumSegmentCount);
+
+    [self _cancelTracking];
+
+    var cell = self;
+
+    [someIndexes enumerateIndexesUsingBlock:function(anIndex, stop)
+    {
+        cell._segments.splice(anIndex, 0, [[_CPSegmentedCellSegment alloc] init]);
+
+        if (cell._selectedSegment >= anIndex)
+            cell._selectedSegment++;
+    }];
+
+    [self _updateControlView];
+}
+
+/*
+    Removes the segments at someIndexes. The index that -selectedSegment
+    stores moves with its segment; if that segment is removed, it becomes
+    -1 and the other segments keep their selection.
+
+    2026-12-09: For CPSegmentedControl's -removeSegmentsAtIndexes:, kept
+    from its earlier form for compatibility, with that form's handling of
+    the selection. Canonical -setSegmentCount:, which removes segments only
+    at the end, deselects every segment instead.
+*/
+- (void)_removeSegmentsAtIndexes:(CPIndexSet)someIndexes
+{
+    [self _cancelTracking];
+
+    var cell = self;
+
+    [someIndexes enumerateIndexesWithOptions:CPEnumerationReverse usingBlock:function(anIndex, stop)
+    {
+        if (anIndex < 0 || anIndex >= cell._segments.length)
+            return;
+
+        cell._segments.splice(anIndex, 1);
+
+        if (cell._selectedSegment === anIndex)
+            cell._selectedSegment = -1;
+        else if (cell._selectedSegment > anIndex)
+            cell._selectedSegment--;
+    }];
+
+    [self _updateControlView];
+}
+
 /*!
     Returns the index of the segment selected last, or -1 if there is none.
     In the momentary modes, the pressed segment, or -1 if none is pressed.
