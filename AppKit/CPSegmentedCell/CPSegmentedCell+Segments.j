@@ -185,6 +185,10 @@
     [self _validateSegment:aSegment selectorName:@"isSelectedForSegment:"];
     [self _validateTrackingMode];
 
+    /* In the momentary modes, the pressed segment is selected while it is pressed. */
+    if ([self _isMomentary])
+        return aSegment === _trackedSegment;
+
     return _segments[aSegment]._isSelected;
 }
 

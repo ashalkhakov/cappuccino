@@ -38,6 +38,9 @@
         return [aSegment copy];
     });
 
+    copy._trackedSegment = -1;
+    copy._doubleValueForSelectedSegment = 0.0;
+
     return copy;
 }
 

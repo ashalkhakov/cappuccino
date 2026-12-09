@@ -81,6 +81,9 @@ function _CPSegmentedCellRaiseRange(aCell, aSelectorName, anIndex, aBound)
     CPSegmentSwitchTracking     _trackingMode;
     CPSegmentStyle              _segmentStyle;
 
+    /* The segment under a press while the cell tracks, or -1 */
+    CPInteger                   _trackedSegment;
+
     /* Settings that canonical AppKit declares only on NSSegmentedControl */
     CPSegmentDistribution       _segmentDistribution;
     BOOL                        _isSpringLoaded;
@@ -115,6 +118,7 @@ function _CPSegmentedCellRaiseRange(aCell, aSelectorName, anIndex, aBound)
     _selectedSegment = -1;
     _trackingMode = CPSegmentSwitchTrackingSelectOne;
     _segmentStyle = CPSegmentStyleAutomatic;
+    _trackedSegment = -1;
 
     _segmentDistribution = CPSegmentDistributionFill;
     _isSpringLoaded = NO;
@@ -179,7 +183,8 @@ function _CPSegmentedCellRaiseRange(aCell, aSelectorName, anIndex, aBound)
 /*
     Returns the theme state of a segment in aView: the theme state of the
     cell in aView, with the segment's own selected and disabled states in
-    place of the cell's selected and highlighted states.
+    place of the cell's selected and highlighted states. The segment under
+    a press is highlighted, and in the momentary modes also selected.
 
     2026-12-09: Each segment has a look of its own: the theme of the
     control gives the bezel and text values for a selected and a disabled
@@ -194,8 +199,11 @@ function _CPSegmentedCellRaiseRange(aCell, aSelectorName, anIndex, aBound)
     if (!segment)
         return state;
 
-    if (segment._isSelected)
+    if (segment._isSelected || ([self _isMomentary] && aSegment === _trackedSegment))
         state = state.and(CPThemeStateSelected);
+
+    if (aSegment === _trackedSegment)
+        state = state.and(CPThemeStateHighlighted);
 
     if (!segment._isEnabled)
         state = state.and(CPThemeStateDisabled);
@@ -258,11 +266,14 @@ function _CPSegmentedCellRaiseRange(aCell, aSelectorName, anIndex, aBound)
 
 /*!
     Returns the index of the segment selected last, or -1 if there is none.
-    In the momentary modes, -1 unless a segment is pressed.
+    In the momentary modes, the pressed segment, or -1 if none is pressed.
 */
 - (CPInteger)selectedSegment
 {
-    return [self _isMomentary] ? -1 : _selectedSegment;
+    if ([self _isMomentary])
+        return _trackedSegment;
+
+    return _selectedSegment;
 }
 
 /*!
