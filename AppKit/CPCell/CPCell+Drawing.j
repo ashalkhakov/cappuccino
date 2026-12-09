@@ -41,9 +41,6 @@
 
     Without a DOM (the unit tests), the elements are plain objects with the
     same style properties, so that the drawing can be inspected.
-
-    Cappuccino has no CPDraggingImageComponent class, so
-    -draggingImageComponentsWithFrame:inView: returns an empty array.
 */
 
 /*
@@ -790,8 +787,37 @@ function _CPCellCSSTextAlign(anAlignment)
 {
 }
 
+/*!
+    Returns the components of the image of the cell when it is dragged
+    (CPDraggingImageComponent). CPCell returns an empty array; a subclass
+    can return its own components.
+    @param aFrame the frame of the cell in the coordinates of aView
+    @param aView the view that shows the cell
+*/
 - (CPArray)draggingImageComponentsWithFrame:(CGRect)aFrame inView:(CPView)aView
 {
+    /*
+        2026-12-09: The components are deferred until Cappuccino has a
+        cell-based drag source, such as a table, outline or matrix that
+        draws cells and drags them through a drag session. No Cappuccino
+        class calls this method yet: each drag source builds a view and
+        drags it (-[CPView dragView:at:offset:event:pasteboard:source:slideBack:]).
+
+        Canonical AppKit's NSCell returns one component with the icon key,
+        at aFrame, whose contents are an image of the whole cell. Subclasses
+        such as NSButtonCell return an icon and a label component at the
+        frames of the image and the text. Apple's header documents "up to
+        two" components, so an empty array meets the declared contract. It
+        differs from what NSCell returns.
+
+        A browser cannot make an image of CSS-drawn elements, such as a
+        bezel. The likely form, which a real caller must confirm, is one
+        icon component at aFrame whose contents are a new view in which a
+        copy of the cell draws. The view must be of the class of aView and
+        take its effective theme and appearance, because the bezel and text
+        colours come from the view's theme. A copy keeps the cell's control
+        view unchanged.
+    */
     return [];
 }
 

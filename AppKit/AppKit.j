@@ -64,6 +64,7 @@
 @import "CPDatePicker.j"
 @import "CPDocument.j"
 @import "CPDocumentController.j"
+@import "CPDraggingImageComponent.j"
 @import "CPEvent.j"
 @import "CPFont.j"
 @import "CPFontManager.j"

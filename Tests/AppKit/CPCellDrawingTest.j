@@ -672,6 +672,29 @@
     [self assertTrue:[view layoutRequests] > 0];
 }
 
+- (void)testDraggingImageComponentsAreAnEmptyArrayForEachCellType
+{
+    var frame = CGRectMake(10.0, 20.0, 120.0, 22.0),
+        cells = [[[CPCell alloc] init], [[CPCell alloc] initTextCell:@"Title"], [[CPCell alloc] initImageCell:[self image]]];
+
+    for (var i = 0; i < cells.length; i++)
+    {
+        var components = [cells[i] draggingImageComponentsWithFrame:frame inView:view];
+
+        [self assertNotNull:components];
+        [self assert:0 equals:[components count]];
+    }
+}
+
+- (void)testDraggingImageComponentsDoNotChangeTheControlViewOfAnActionCell
+{
+    var cell = [[CPActionCell alloc] initTextCell:@"Title"];
+
+    [cell draggingImageComponentsWithFrame:CGRectMake(0.0, 0.0, 40.0, 30.0) inView:view];
+
+    [self assertNull:[cell controlView]];
+}
+
 // MARK: - Geometry
 
 - (void)testTheDrawingRectangleIsInsetByTheBorderOrBezel
