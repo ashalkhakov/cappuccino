@@ -42,6 +42,7 @@
 @import <AppKit/CPSlider.j>
 @import <AppKit/CPSplitView.j>
 @import <AppKit/CPStepper.j>
+@import <AppKit/CPSwitch.j>
 @import <AppKit/CPTableHeaderView.j>
 @import <AppKit/CPTabView.j>
 @import <AppKit/CPSearchField.j>
@@ -6443,6 +6444,151 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
     [self registerThemeValues:themedSegmentedControlValues forView:segmentedControl];
 
     return segmentedControl;
+}
+
+#pragma mark -
+#pragma mark Switches
+
++ (CPSwitch)makeSwitch
+{
+    var aSwitch = [[CPSwitch alloc] initWithFrame:CGRectMake(0.0, 0.0, 38.0, 22.0)];
+
+    [aSwitch setState:CPOnState];
+
+    return aSwitch;
+}
+
+/*
+    2026-12-09: Aristo3's switch keeps the proportions of its other controls:
+    22, 18 and 15 points high at the regular, small and mini sizes. The track
+    is a capsule, grey when off and blue when on (grey when on in a window
+    that is not key, as a selected segment is); the knob is a white circle.
+    A disabled switch is drawn at half opacity. The look is interim: all of
+    Aristo3's graphics are to be reviewed.
+*/
++ (CPSwitch)themedSwitch
+{
+    var aSwitch = [self makeSwitch],
+
+        trackOffColor = [CPColor colorWithCSSDictionary:@{
+                                                          @"background-color": A3ColorSliderTrack,
+                                                          @"border-radius": @"9999px",
+                                                          @"box-sizing": @"border-box"
+                                                          }],
+
+        trackOnColor = [CPColor colorWithCSSDictionary:@{
+                                                         @"background-color": A3ColorBorderBlue,
+                                                         @"border-radius": @"9999px",
+                                                         @"box-sizing": @"border-box"
+                                                         }],
+
+        trackOnNotKeyColor = [CPColor colorWithCSSDictionary:@{
+                                                               @"background-color": A3ColorSliderDisabledTrack,
+                                                               @"border-radius": @"9999px",
+                                                               @"box-sizing": @"border-box"
+                                                               }],
+
+        trackOffDisabledColor = [CPColor colorWithCSSDictionary:@{
+                                                                  @"background-color": A3ColorSliderTrack,
+                                                                  @"border-radius": @"9999px",
+                                                                  @"box-sizing": @"border-box",
+                                                                  @"opacity": @"0.5"
+                                                                  }],
+
+        trackOnDisabledColor = [CPColor colorWithCSSDictionary:@{
+                                                                 @"background-color": A3ColorSliderDisabledTrack,
+                                                                 @"border-radius": @"9999px",
+                                                                 @"box-sizing": @"border-box",
+                                                                 @"opacity": @"0.5"
+                                                                 }],
+
+        knobColor = [CPColor colorWithCSSDictionary:@{
+                                                      @"background-color": A3ColorSliderKnob,
+                                                      @"border-color": A3ColorActiveBorder,
+                                                      @"border-style": @"solid",
+                                                      @"border-width": @"1px",
+                                                      @"border-radius": @"50%",
+                                                      @"box-sizing": @"border-box",
+                                                      @"box-shadow": @"0px 1px 1px rgba(0, 0, 0, 0.2)"
+                                                      }],
+
+        knobDisabledColor = [CPColor colorWithCSSDictionary:@{
+                                                              @"background-color": A3ColorSliderKnob,
+                                                              @"border-color": A3ColorActiveBorder,
+                                                              @"border-style": @"solid",
+                                                              @"border-width": @"1px",
+                                                              @"border-radius": @"50%",
+                                                              @"box-sizing": @"border-box",
+                                                              @"opacity": @"0.5"
+                                                              }],
+
+        // --- HUD ---
+        hudTrackOffColor = [CPColor colorWithCSSDictionary:@{
+                                                             @"background-color": @"#555555",
+                                                             @"border": @"1px solid #000000",
+                                                             @"border-radius": @"9999px",
+                                                             @"box-sizing": @"border-box"
+                                                             }],
+
+        hudTrackOnColor = [CPColor colorWithCSSDictionary:@{
+                                                            @"background-color": @"rgba(255, 255, 255, 0.6)",
+                                                            @"border": @"1px solid #000000",
+                                                            @"border-radius": @"9999px",
+                                                            @"box-sizing": @"border-box"
+                                                            }],
+
+        hudTrackDisabledColor = [CPColor colorWithCSSDictionary:@{
+                                                                  @"background-color": @"rgba(85, 85, 85, 0.3)",
+                                                                  @"border": @"1px solid rgba(0, 0, 0, 0.3)",
+                                                                  @"border-radius": @"9999px",
+                                                                  @"box-sizing": @"border-box"
+                                                                  }],
+
+        hudKnobColor = [CPColor colorWithCSSDictionary:@{
+                                                         @"background-color": @"#FFFFFF",
+                                                         @"border": @"1px solid #000000",
+                                                         @"border-radius": @"50%",
+                                                         @"box-sizing": @"border-box"
+                                                         }],
+
+        hudKnobDisabledColor = [CPColor colorWithCSSDictionary:@{
+                                                                 @"background-color": @"#808080",
+                                                                 @"border": @"1px solid #444444",
+                                                                 @"border-radius": @"50%",
+                                                                 @"box-sizing": @"border-box"
+                                                                 }],
+
+        themedSwitchValues =
+        [
+         [@"track-color",    trackOffColor,          CPThemeStateNormal],
+         [@"track-color",    trackOnNotKeyColor,     CPThemeStateSelected],
+         [@"track-color",    trackOnColor,           [CPThemeStateSelected, CPThemeStateKeyWindow]],
+         [@"track-color",    trackOffDisabledColor,  CPThemeStateDisabled],
+         [@"track-color",    trackOnDisabledColor,   [CPThemeStateSelected, CPThemeStateDisabled]],
+         [@"track-color",    trackOnDisabledColor,   [CPThemeStateSelected, CPThemeStateKeyWindow, CPThemeStateDisabled]],
+
+         [@"knob-color",     knobColor,              CPThemeStateNormal],
+         [@"knob-color",     knobDisabledColor,      CPThemeStateDisabled],
+
+         [@"knob-inset",     2.0],
+         [@"knob-inset",     1.5,                    CPThemeStateControlSizeMini],
+
+         [@"min-size",       CGSizeMake(38.0, 22.0)],
+         [@"min-size",       CGSizeMake(32.0, 18.0), CPThemeStateControlSizeSmall],
+         [@"min-size",       CGSizeMake(26.0, 15.0), CPThemeStateControlSizeMini],
+
+         [@"track-color",    hudTrackOffColor,       [CPThemeStateHUD, CPThemeStateNormal]],
+         [@"track-color",    hudTrackOnColor,        [CPThemeStateHUD, CPThemeStateSelected]],
+         [@"track-color",    hudTrackOnColor,        [CPThemeStateHUD, CPThemeStateSelected, CPThemeStateKeyWindow]],
+         [@"track-color",    hudTrackDisabledColor,  [CPThemeStateHUD, CPThemeStateDisabled]],
+         [@"track-color",    hudTrackDisabledColor,  [CPThemeStateHUD, CPThemeStateSelected, CPThemeStateDisabled]],
+         [@"knob-color",     hudKnobColor,           [CPThemeStateHUD, CPThemeStateNormal]],
+         [@"knob-color",     hudKnobDisabledColor,   [CPThemeStateHUD, CPThemeStateDisabled]]
+        ];
+
+    [self registerThemeValues:themedSwitchValues forView:aSwitch];
+
+    return aSwitch;
 }
 
 #pragma mark -

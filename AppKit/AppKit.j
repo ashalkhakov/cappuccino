@@ -104,6 +104,7 @@
 @import "CPSplitViewItem.j"
 @import "CPStackView.j"
 @import "CPStepper.j"
+@import "CPSwitch.j"
 @import "CPTableColumn.j"
 @import "CPTableView.j"
 @import "CPTabView.j"
