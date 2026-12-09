@@ -23,16 +23,12 @@
 @import <Foundation/CPArray.j>
 
 @import "CPControl.j"
+@import "CPSegmentedControl_Constants.j"
 @import "CPWindow_Constants.j"
 @import "_CPImageAndTextView.j"
 @import "CPMenu.j"
 
 @global CPApp
-
-@typedef CPSegmentSwitchTracking
-CPSegmentSwitchTrackingSelectOne = 0;
-CPSegmentSwitchTrackingSelectAny = 1;
-CPSegmentSwitchTrackingMomentary = 2;
 
 /*!
     @ingroup appkit

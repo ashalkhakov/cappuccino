@@ -77,6 +77,19 @@ CPImageScaleAxesIndependently      = 1;
 CPImageScaleNone                   = 2;
 CPImageScaleProportionallyUpOrDown = 3;
 
+/*
+    2026-12-09: The shape of a control's border, with the values of
+    canonical AppKit's NSControlBorderShape. Canonical AppKit declares the
+    type with NSControl but the property only on NSButton, NSTextField and
+    NSSegmentedControl.
+*/
+@typedef CPControlBorderShape
+/*! The control chooses a shape that suits its size and context. */
+CPControlBorderShapeAutomatic        = 0;
+CPControlBorderShapeCapsule          = 1;
+CPControlBorderShapeRoundedRectangle = 2;
+CPControlBorderShapeCircle           = 3;
+
 @typedef CPCellImagePosition
 CPNoImage       = 0;
 CPImageOnly     = 1;
