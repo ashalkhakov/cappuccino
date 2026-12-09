@@ -595,6 +595,28 @@
     [self assertNull:[view _cellDrawingElement:@"title" forCell:cell]];
 }
 
+- (void)testAnImageCellDrawsACSSBasedImage
+{
+    var image = [CPImage imageWithCSSDictionary:@{ @"background-color": @"red" } size:CGSizeMake(16.0, 16.0)],
+        cell = [[CPCell alloc] initImageCell:image],
+        frame = CGRectMake(0.0, 0.0, 40.0, 30.0);
+
+    [cell drawWithFrame:frame inView:view];
+
+    var element = [view _cellDrawingElement:@"image-css" forCell:cell];
+
+    [self assert:@"DIV" equals:element.tagName];
+    [self assert:@"red" equals:element.style["background-color"]];
+    [self assertElement:element frame:CGRectMake(12.0, 7.0, 16.0, 16.0)];
+    [self assertNull:[view _cellDrawingElement:@"image" forCell:cell]];
+
+    [cell setImage:[self image]];
+    [cell drawWithFrame:frame inView:view];
+
+    [self assert:@"none" equals:element.style.display];
+    [self assert:@"" equals:[view _cellDrawingElement:@"image" forCell:cell].style.display];
+}
+
 - (void)testChangingTheTypeHidesTheOtherElement
 {
     var cell = [[CPCell alloc] initTextCell:@"Title"],

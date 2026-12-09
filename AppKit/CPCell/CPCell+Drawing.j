@@ -348,6 +348,40 @@ function _CPCellApplyPlainColor(anElement, aColor, asBezel)
     anElement.style.border = asBezel ? "" : "1px solid " + cssString;
 }
 
+/*
+    Draws anImage in aFrame of aView, in the element named aName that aView
+    keeps for aCell, and hides the element that the other kind of image
+    would use.
+
+    2026-12-09: An image is a bitmap or CSS-based (+[CPImage
+    imageWithCSSDictionary:size:]), such as the mask icons of Aristo3. A
+    bitmap is drawn by an <img> element; a CSS-based image by a <div>
+    element that its CSS dictionaries style, as _CPImageAndTextView does.
+    The two kinds need different elements, so the CSS-based element has
+    the name aName + "-css". A CSS-based image styles the element through
+    the same route as a CSS colour (_CPCellApplyCSSColor), because it
+    offers the same three dictionaries; its ::before and ::after rules get
+    a class of the element's own, so several images in one view do not
+    share them.
+*/
+function _CPCellDrawImage(aView, aCell, aName, anImage, aFrame)
+{
+    var isCSSBased = [anImage isCSSBased],
+        element = [aView _cellDrawingElement:(isCSSBased ? aName + @"-css" : aName) forCell:aCell tagName:(isCSSBased ? @"div" : @"img")];
+
+    _CPCellHideElement([aView _cellDrawingElement:(isCSSBased ? aName : aName + @"-css") forCell:aCell]);
+
+    if (isCSSBased)
+        _CPCellRestoreCSSColor(element);
+
+    _CPCellSetElementFrame(element, aFrame);
+
+    if (isCSSBased)
+        _CPCellApplyCSSColor(element, anImage, aView);
+    else if (element.src !== [anImage filename])
+        element.src = [anImage filename];
+}
+
 function _CPCellCSSTextAlign(anAlignment)
 {
     switch (anAlignment)
@@ -560,7 +594,10 @@ function _CPCellCSSTextAlign(anAlignment)
             if (type === CPImageCellType)
                 [cell _drawImageWithFrame:[cell imageRectForBounds:aFrame] inView:aView];
             else
+            {
                 _CPCellHideElement([aView _cellDrawingElement:@"image" forCell:cell]);
+                _CPCellHideElement([aView _cellDrawingElement:@"image-css" forCell:cell]);
+            }
         }];
     }
     finally
@@ -697,7 +734,8 @@ function _CPCellCSSTextAlign(anAlignment)
     2026-12-08: Apple documents that an image cell draws its image centred
     in its frame. NSCell has no image scaling; subclasses that scale draw
     the image themselves. An image that has not loaded has no size yet: the
-    view lays out again when it loads.
+    view lays out again when it loads. A CSS-based image is drawn too (see
+    _CPCellDrawImage).
 */
 - (void)_drawImageWithFrame:(CGRect)aFrame inView:(CPView)aView
 {
@@ -706,18 +744,14 @@ function _CPCellCSSTextAlign(anAlignment)
     if (!image)
     {
         _CPCellHideElement([aView _cellDrawingElement:@"image" forCell:self]);
+        _CPCellHideElement([aView _cellDrawingElement:@"image-css" forCell:self]);
         return;
     }
 
     if ([image loadStatus] !== CPImageLoadStatusCompleted)
         [[CPNotificationCenter defaultCenter] addObserver:aView selector:@selector(_cellImageDidLoad:) name:CPImageDidLoadNotification object:image];
 
-    var element = [aView _cellDrawingElement:@"image" forCell:self tagName:@"img"];
-
-    _CPCellSetElementFrame(element, [self _imageFrameInRect:aFrame]);
-
-    if (element.src !== [image filename])
-        element.src = [image filename];
+    _CPCellDrawImage(aView, self, @"image", image, [self _imageFrameInRect:aFrame]);
 }
 
 /*
