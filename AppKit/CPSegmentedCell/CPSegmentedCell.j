@@ -30,6 +30,7 @@
 
 @import "CPSegmentedCellCore.j"
 @import "CPSegmentedCell+Segments.j"
+@import "CPSegmentedCell+Geometry.j"
 @import "CPSegmentedCell+Drawing.j"
 @import "CPSegmentedCell+KeyboardUI.j"
 @import "CPSegmentedCell+ControlSupport.j"

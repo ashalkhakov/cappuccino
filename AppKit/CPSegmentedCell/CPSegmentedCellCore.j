@@ -174,6 +174,52 @@ function _CPSegmentedCellRaiseRange(aCell, aSelectorName, anIndex, aBound)
     return _trackingMode === CPSegmentSwitchTrackingMomentary || _trackingMode === CPSegmentSwitchTrackingMomentaryAccelerator;
 }
 
+// MARK: - Theme values
+
+/*
+    Returns the theme state of a segment in aView: the theme state of the
+    cell in aView, with the segment's own selected and disabled states in
+    place of the cell's selected and highlighted states.
+
+    2026-12-09: Each segment has a look of its own: the theme of the
+    control gives the bezel and text values for a selected and a disabled
+    segment (Aristo3, and the present CPSegmentedControl's per-segment
+    theme states). A cell that is disabled disables every segment.
+*/
+- (ThemeState)_themeStateForSegment:(CPInteger)aSegment inView:(CPView)aView
+{
+    var state = [self _themeStateInView:aView].without(CPThemeStateSelected).without(CPThemeStateHighlighted),
+        segment = [self _segmentAtIndex:aSegment];
+
+    if (!segment)
+        return state;
+
+    if (segment._isSelected)
+        state = state.and(CPThemeStateSelected);
+
+    if (!segment._isEnabled)
+        state = state.and(CPThemeStateDisabled);
+
+    return state;
+}
+
+/*
+    Returns the value of a theme attribute of aView in the theme state of a
+    segment, or nil if the view has no such attribute or no value for it.
+*/
+- (id)_themeValueForAttribute:(CPString)aName forSegment:(CPInteger)aSegment inView:(CPView)aView
+{
+    if (!aView || ![aView hasThemeAttribute:aName])
+        return nil;
+
+    var value = [aView valueForThemeAttribute:aName inState:[self _themeStateForSegment:aSegment inView:aView]];
+
+    if (value === nil || value === undefined || value === [CPNull null])
+        return nil;
+
+    return value;
+}
+
 // MARK: - Segments and selection
 
 /*!
