@@ -123,8 +123,7 @@ var CPTabViewDidSelectTabViewItemSelector           = 1 << 1,
     [_tabs setAction:@selector(_reflectSelectedTab:)];
     [_tabs setTarget:self];
 
-    var height = [_tabs valueForThemeAttribute:@"min-size"].height;
-    [_tabs setFrameSize:CGSizeMake(0, height)];
+    [_tabs sizeToFit];
 
     _box = [[_CPTabViewBox alloc] initWithFrame:[self bounds]];
     [_box setTabView:self];
@@ -498,6 +497,7 @@ var CPTabViewDidSelectTabViewItemSelector           = 1 << 1,
 
     _font = font;
     [_tabs setFont:_font];
+    [_tabs sizeToFit];
 }
 
 //
@@ -537,12 +537,12 @@ var CPTabViewDidSelectTabViewItemSelector           = 1 << 1,
 
 - (void)tileWithChangedItem:(CPTabViewItem)aTabViewItem
 {
-    var segment = aTabViewItem ? [self indexOfTabViewItem:aTabViewItem] : 0;
+    var segment = aTabViewItem ? [self indexOfTabViewItem:aTabViewItem] : CPNotFound;
 
-    if (aTabViewItem && segment !== CPNotFound)
+    if (segment !== CPNotFound)
         [self _synchronizeTabAtIndex:segment];
 
-    [_tabs tileWithChangedSegment:segment];
+    [_tabs sizeToFit];
 
     [self setNeedsLayout];
 }

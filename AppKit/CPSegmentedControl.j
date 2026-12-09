@@ -101,6 +101,29 @@
 }
 
 /*!
+    Resizes the control to fit its segments: the width of the segments side
+    by side, and the height of the control's theme.
+*/
+/*
+    2026-12-09: Canonical NSControl's -sizeToFit, which NSSegmentedControl
+    inherits; CPControl has none. Canonical AppKit never resizes a
+    segmented control by itself, so a caller that builds one in code sizes
+    it with this method or with a frame. The present control still widens
+    itself as its segments change, so here the method only confirms that
+    width and sets the height; the cell-based control computes both from
+    its cell.
+*/
+- (void)sizeToFit
+{
+    [self tile];
+
+    var minSize = [self currentValueForThemeAttribute:@"min-size"];
+
+    if (minSize && minSize.height > 0)
+        [self setFrameSize:CGSizeMake(CGRectGetWidth([self frame]), minSize.height)];
+}
+
+/*!
     Returns the tag of the selected segment.
 */
 - (int)selectedTag

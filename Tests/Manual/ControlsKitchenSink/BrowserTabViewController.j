@@ -195,7 +195,8 @@ var BrowserTabMargin        = 20.0,
 
 /*
     A select-one segmented control with a segment for each title; the tag of each segment is
-    its index. The control sizes itself to its segments.
+    its index. The control is sized to its segments with -sizeToFit; a segmented control does
+    not resize itself.
 */
 - (CPSegmentedControl)_addSegmentedControlWithTitles:(CPArray)titles selected:(int)aSelection action:(SEL)anAction toView:(CPView)aView atX:(float)x y:(float)y
 {
@@ -209,6 +210,7 @@ var BrowserTabMargin        = 20.0,
         [control setTag:i forSegment:i];
     }
 
+    [control sizeToFit];
     [control setSelectedSegment:aSelection];
     [control setTarget:self];
     [control setAction:anAction];

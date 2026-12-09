@@ -95,5 +95,19 @@
     [self assertTrue:[_segmentedControl isSelectedForSegment:1]];
 }
 
-@end
+- (void)testSizeToFitSizesTheControlToItsSegments
+{
+    var control = [[CPSegmentedControl alloc] initWithFrame:CGRectMake(0.0, 0.0, 300.0, 40.0)];
 
+    [control setSegmentCount:2];
+    [control setWidth:40.0 forSegment:0];
+    [control setWidth:60.0 forSegment:1];
+    [control sizeToFit];
+
+    var themeHeight = [control currentValueForThemeAttribute:@"min-size"].height;
+
+    [self assert:CGRectGetMaxX([control frameForSegment:1]) equals:CGRectGetWidth([control frame])];
+    [self assert:(themeHeight > 0 ? themeHeight : 40.0) equals:CGRectGetHeight([control frame])];
+}
+
+@end

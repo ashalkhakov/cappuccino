@@ -150,6 +150,7 @@ var SegmentedDemosMargin        = 15.0,
         [_transportControl setTag:i forSegment:i];
     }
 
+    [_transportControl sizeToFit];
     [_transportControl setTrackingMode:CPSegmentSwitchTrackingMomentary];
     [_transportControl setEnabled:NO];
     [content addSubview:_transportControl];
@@ -195,6 +196,7 @@ var SegmentedDemosMargin        = 15.0,
     for (var i = 0; i < 3; i++)
         [_zoomControl setTag:i forSegment:i];
 
+    [_zoomControl sizeToFit];
     [_zoomControl setTrackingMode:CPSegmentSwitchTrackingMomentary];
     [_zoomControl setEnabled:NO];
     [content addSubview:_zoomControl];

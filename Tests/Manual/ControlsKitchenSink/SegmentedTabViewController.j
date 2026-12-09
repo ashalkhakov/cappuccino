@@ -107,6 +107,7 @@ var SegmentedTabMargin          = 15.0,
     [switcher setSegmentCount:2];
     [switcher setLabel:@"Basics" forSegment:0];
     [switcher setLabel:@"Demos" forSegment:1];
+    [switcher sizeToFit];
     [switcher setSelectedSegment:0];
     [switcher setTarget:self];
     [switcher setAction:@selector(choosePane:)];
@@ -207,6 +208,7 @@ var SegmentedTabMargin          = 15.0,
     [control setImage:[CPImage imageNamed:CPImageNameAddTemplate] forSegment:0];
     [control setImage:[CPImage imageNamed:CPImageNameRemoveTemplate] forSegment:1];
     [control setImage:[CPImage imageNamed:CPImageNameActionTemplate] forSegment:2];
+    [control sizeToFit];
     y += SegmentedTabControlHeight + SegmentedTabRowGap;
 
     /*
@@ -216,6 +218,7 @@ var SegmentedTabMargin          = 15.0,
     control = [self _sampleWithLabels:[@"Add", @"Remove"] name:@"Labels and images" atY:y inView:content];
     [control setImage:[CPImage imageNamed:CPImageNameAddTemplate] forSegment:0];
     [control setImage:[CPImage imageNamed:CPImageNameRemoveTemplate] forSegment:1];
+    [control sizeToFit];
     [control setSelectedSegment:0];
     y += SegmentedTabControlHeight + SegmentedTabRowGap;
 
@@ -230,6 +233,7 @@ var SegmentedTabMargin          = 15.0,
     for (var i = 0; i < 3; i++)
         [control setWidth:80.0 forSegment:i];
 
+    [control sizeToFit];
     [control setSelectedSegment:0];
     y += SegmentedTabControlHeight + SegmentedTabRowGap;
 
@@ -255,6 +259,7 @@ var SegmentedTabMargin          = 15.0,
     {
         control = [self _sampleWithLabels:[@"A", @"B"] name:sizeNames[i] atY:y inView:content];
         [control setControlSize:sizes[i]];
+        [control sizeToFit];
         [control setFrameOrigin:CGPointMake(x, y)];
         [control setSelectedSegment:0];
         x += CGRectGetWidth([control frame]) + 10.0;
@@ -283,7 +288,9 @@ var SegmentedTabMargin          = 15.0,
 
 /*
     A select-one control with one segment for each label, at the left of a row. Each segment's
-    tag is its index. The control sizes itself to its segments.
+    tag is its index. The control is sized to its segments with -sizeToFit: a segmented control
+    does not resize itself, so code that builds one sizes it, here and again after any change
+    to its segments.
 */
 - (CPSegmentedControl)_sampleWithLabels:(CPArray)labels name:(CPString)aName atY:(float)y inView:(CPView)aView
 {
@@ -297,6 +304,7 @@ var SegmentedTabMargin          = 15.0,
         [control setTag:i forSegment:i];
     }
 
+    [control sizeToFit];
     [control setTarget:self];
     [control setAction:@selector(sampleAction:)];
     [aView addSubview:control];
@@ -382,12 +390,14 @@ var SegmentedTabMargin          = 15.0,
         [_inspectedControl setTag:i forSegment:i];
     }
 
+    [_inspectedControl sizeToFit];
     [_inspectedControl setSelectedSegment:0];
     [_inspectedControl setTarget:self];
     [_inspectedControl setAction:@selector(inspectedControlAction:)];
 
     /*
-        The inspected control grows with each segment added, and soon becomes wider than the box.
+        The inspected control is sized again after each change, so it grows with each segment
+        added, and soon becomes wider than the box.
         It is the document view of a scroll view as wide as the box, which scrolls horizontally
         only, so the control can grow without moving anything else in the tab.
 
@@ -586,6 +596,7 @@ var SegmentedTabMargin          = 15.0,
         [_inspectedControl setTag:i forSegment:i];
     }
 
+    [_inspectedControl sizeToFit];
     [self _refreshInspector];
 
     /*
@@ -614,6 +625,7 @@ var SegmentedTabMargin          = 15.0,
 - (void)labelChanged:(id)sender
 {
     [_inspectedControl setLabel:[sender stringValue] forSegment:[self _inspectedSegment]];
+    [_inspectedControl sizeToFit];
     [self _refreshInspector];
 }
 
@@ -622,6 +634,7 @@ var SegmentedTabMargin          = 15.0,
     var width = MAX(parseFloat([sender stringValue]) || 0.0, 0.0);
 
     [_inspectedControl setWidth:width forSegment:[self _inspectedSegment]];
+    [_inspectedControl sizeToFit];
     [self _refreshInspector];
 }
 

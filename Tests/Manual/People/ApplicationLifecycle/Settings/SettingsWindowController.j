@@ -86,6 +86,7 @@ var SettingsAppearanceKey   = @"PeopleAppearance",
         [_appearanceControl setWidth:60 forSegment:0];
         [_appearanceControl setWidth:60 forSegment:1];
         [_appearanceControl setWidth:60 forSegment:2];
+        [_appearanceControl sizeToFit];
         [_appearanceControl setTarget:self];
         [_appearanceControl setAction:@selector(appearanceDidChange:)];
         [contentView addSubview:_appearanceControl];

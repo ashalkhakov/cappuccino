@@ -211,9 +211,10 @@ var KitchenSinkEnabledItemIdentifier    = @"EnabledItem",
 
     /*
         No segment has a width of its own, so each takes the width of its label, the font and the
-        theme's content inset. The control is sized to the end of its last segment.
+        theme's content inset. -sizeToFit sizes the control to its segments; a segmented control
+        does not resize itself.
     */
-    [control setFrameSize:CGSizeMake(CGRectGetMaxX([control frameForSegment:count - 1]), KitchenSinkSegmentedControlHeight)];
+    [control sizeToFit];
 
     [control setSelectedSegment:aSegment];
     [control setTarget:_windowController];

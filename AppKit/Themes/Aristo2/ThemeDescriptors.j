@@ -1675,6 +1675,8 @@ function ButtonBarImageAction()
     [segmentedControl setLabel:@"1" forSegment:2];
     [segmentedControl setTag:3 forSegment:2];
 
+    [segmentedControl sizeToFit];
+
     return segmentedControl;
 }
 
