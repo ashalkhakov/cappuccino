@@ -22,6 +22,8 @@
 
 @import <Foundation/CPObject.j>
 
+@import "CPPathComponentCell.j"
+
 @class CPAttributedString
 @class CPImage
 @class CPURL
@@ -34,8 +36,52 @@
     and the URL of the path up to it. Canonical AppKit asks that the class
     is not subclassed.
 */
+/*
+    2026-12-10: An item is a view onto a component cell, as in canonical
+    AppKit (macOS 27.3, by probe): a new item's title is "Field", the value
+    of a new component cell; the title and the attributed title are the
+    cell's string and attributed string values, so setting either sets the
+    other; and a change to the item shows in the control, and a change to
+    the cell shows in the item.
+*/
 @implementation CPPathControlItem : CPObject
 {
+    CPPathComponentCell _componentCell;
+}
+
+/*
+    Returns the item for aCell: the one the cell already has, or a new one
+    that becomes the cell's item.
+*/
++ (CPPathControlItem)_itemForPathComponentCell:(CPPathComponentCell)aCell
+{
+    return aCell._pathItem || [[self alloc] _initWithPathComponentCell:aCell];
+}
+
+- (id)init
+{
+    return [self _initWithPathComponentCell:[[CPPathComponentCell alloc] init]];
+}
+
+- (id)_initWithPathComponentCell:(CPPathComponentCell)aCell
+{
+    self = [super init];
+
+    if (self)
+    {
+        _componentCell = aCell;
+        aCell._pathItem = self;
+    }
+
+    return self;
+}
+
+/*
+    The component cell behind the item.
+*/
+- (CPPathComponentCell)_pathComponentCell
+{
+    return _componentCell;
 }
 
 /*!
@@ -43,11 +89,13 @@
 */
 - (CPString)title
 {
-    return nil;
+    return [_componentCell stringValue];
 }
 
 - (void)setTitle:(CPString)aTitle
 {
+    [_componentCell setStringValue:aTitle];
+    [_componentCell _updateControlView];
 }
 
 /*!
@@ -55,11 +103,13 @@
 */
 - (CPAttributedString)attributedTitle
 {
-    return nil;
+    return [_componentCell attributedStringValue];
 }
 
 - (void)setAttributedTitle:(CPAttributedString)anAttributedTitle
 {
+    [_componentCell setAttributedStringValue:anAttributedTitle];
+    [_componentCell _updateControlView];
 }
 
 /*!
@@ -67,11 +117,12 @@
 */
 - (CPImage)image
 {
-    return nil;
+    return [_componentCell image];
 }
 
 - (void)setImage:(CPImage)anImage
 {
+    [_componentCell setImage:anImage];
 }
 
 /*!
@@ -80,7 +131,23 @@
 */
 - (CPURL)URL
 {
-    return nil;
+    return [_componentCell URL];
+}
+
+@end
+
+var CPPathControlItemCellKey = @"CPPathControlItemCellKey";
+
+@implementation CPPathControlItem (CPCoding)
+
+- (id)initWithCoder:(CPCoder)aCoder
+{
+    return [self _initWithPathComponentCell:[aCoder decodeObjectForKey:CPPathControlItemCellKey] || [[CPPathComponentCell alloc] init]];
+}
+
+- (void)encodeWithCoder:(CPCoder)aCoder
+{
+    [aCoder encodeObject:_componentCell forKey:CPPathControlItemCellKey];
 }
 
 @end

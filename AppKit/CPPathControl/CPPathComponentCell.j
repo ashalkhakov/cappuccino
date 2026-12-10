@@ -23,6 +23,7 @@
 @import "CPTextFieldCell.j"
 
 @class CPImage
+@class CPPathControlItem
 @class CPURL
 
 /*!
@@ -30,10 +31,25 @@
     @class CPPathComponentCell
 
     The cell that draws one component of a path cell's path. Its string
-    value is the component's title.
+    value is the component's title; it adds the component's image and the
+    URL of the path up to it.
+*/
+/*
+    2026-12-10: A path control item is a view onto its component cell, as in
+    canonical AppKit (macOS 27.3, by probe): the item's title is the cell's
+    string value, so a change to either shows in both. The cell keeps a
+    reference to its item, so that the control returns the same item for
+    the same cell each time.
+
+    The image is the component's own, kept apart from CPCell's image:
+    -[CPCell setImage:] makes a cell an image cell, and a component cell
+    stays a text cell that shows its image beside its title.
 */
 @implementation CPPathComponentCell : CPTextFieldCell
 {
+    CPImage             _componentImage;
+    CPURL               _URL;
+    CPPathControlItem   _pathItem;
 }
 
 /*!
@@ -41,11 +57,13 @@
 */
 - (CPImage)image
 {
-    return nil;
+    return _componentImage;
 }
 
 - (void)setImage:(CPImage)anImage
 {
+    _componentImage = anImage;
+    [self _updateControlView];
 }
 
 /*!
@@ -53,11 +71,55 @@
 */
 - (CPURL)URL
 {
-    return nil;
+    return _URL;
 }
 
 - (void)setURL:(CPURL)aURL
 {
+    _URL = aURL;
+}
+
+/*!
+    Returns a copy of the cell. The copy has no item of its own yet.
+*/
+- (id)copy
+{
+    var copy = [super copy];
+
+    copy._pathItem = nil;
+
+    return copy;
+}
+
+@end
+
+var CPPathComponentCellImageKey = @"CPPathComponentCellImageKey",
+    CPPathComponentCellURLKey   = @"CPPathComponentCellURLKey";
+
+@implementation CPPathComponentCell (CPCoding)
+
+- (id)initWithCoder:(CPCoder)aCoder
+{
+    self = [super initWithCoder:aCoder];
+
+    if (self)
+    {
+        _componentImage = [aCoder decodeObjectForKey:CPPathComponentCellImageKey];
+        _URL = [aCoder decodeObjectForKey:CPPathComponentCellURLKey];
+    }
+
+    return self;
+}
+
+- (void)encodeWithCoder:(CPCoder)aCoder
+{
+    [super encodeWithCoder:aCoder];
+
+    if (_componentImage)
+        [aCoder encodeObject:_componentImage forKey:CPPathComponentCellImageKey];
+
+    if (_URL)
+        [aCoder encodeObject:_URL forKey:CPPathComponentCellURLKey];
 }
 
 @end

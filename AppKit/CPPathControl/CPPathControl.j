@@ -22,6 +22,7 @@
 
 
 @import "CPControl.j"
+@import "CPDragServer_Constants.j"
 @import "CPPathControl_Constants.j"
 @import "CPPathControlItem.j"
 @import "CPPathComponentCell.j"
@@ -29,7 +30,6 @@
 
 @class CPAttributedString
 @class CPColor
-@class CPMenu
 @class CPURL
 
 /*!
@@ -44,15 +44,30 @@
     path in a menu.
 
     CPPathControl is a facade over its cell, a CPPathCell, as canonical
-    AppKit's NSPathControl is over NSPathCell.
+    AppKit's NSPathControl is over NSPathCell: the cell holds the path, and
+    the control forwards to it. The control's items are views onto the
+    cell's component cells.
 */
 /*
     2026-12-10: The defaults are canonical AppKit's (macOS 27.3, by probe):
     the standard style, editable, no allowed types, no placeholder, no
-    background colour, no items, no URL, no menu.
+    background colour, no items, no URL, no menu. The items, by probe: the
+    control keeps a copy of the array it is given and the items themselves,
+    and returns the same item for the same component each time; setting the
+    items does not change the URL. A dragged component allows every
+    operation within the application and none outside, until
+    -setDraggingSourceOperationMask:forLocal: says otherwise.
+
+    The menu of the pop-up style is the view's menu, which canonical
+    AppKit's header redeclares for that style: CPView's -menu and -setMenu:
+    serve.
 */
 @implementation CPPathControl : CPControl
 {
+    CPPathCell                  _cell;
+    id <CPPathControlDelegate>  _delegate;
+    CPDragOperation             _localDraggingSourceOperationMask;
+    CPDragOperation             _remoteDraggingSourceOperationMask;
 }
 
 /*!
@@ -68,15 +83,140 @@
     return @"path-control";
 }
 
+- (id)initWithFrame:(CGRect)aFrame
+{
+    self = [super initWithFrame:aFrame];
+
+    if (self)
+    {
+        [self _initPathControlDefaults];
+
+        var cell = [[[[self class] cellClass] alloc] init];
+
+        [cell setEditable:YES];
+        [self setCell:cell];
+    }
+
+    return self;
+}
+
+- (void)_initPathControlDefaults
+{
+    _delegate = nil;
+    _localDraggingSourceOperationMask = CPDragOperationEvery;
+    _remoteDraggingSourceOperationMask = CPDragOperationNone;
+}
+
+// MARK: - Cell
+
+/*!
+    Returns the cell of the control.
+*/
+- (CPPathCell)cell
+{
+    return _cell;
+}
+
+/*!
+    Sets the cell of the control. The cell takes the control's target,
+    action, enabled state and control size.
+*/
+- (void)setCell:(CPPathCell)aCell
+{
+    if (_cell === aCell)
+        return;
+
+    if (_cell)
+        [self _removeCellDrawingElementsForCell:_cell];
+
+    _cell = aCell;
+
+    [_cell setControlView:self];
+    [_cell setTarget:[self target]];
+    [_cell setAction:[self action]];
+    [_cell setEnabled:[self isEnabled]];
+    [self _setCellControlSize:[self controlSize]];
+
+    [self setNeedsLayout];
+}
+
+/*
+    The cell tells the control that it changed: the control draws it again.
+*/
+- (void)updateCell:(CPCell)aCell
+{
+    [self setNeedsLayout];
+    [self setNeedsDisplay:YES];
+}
+
+// MARK: - Attributes that the cell shares
+
+- (void)setTarget:(id)aTarget
+{
+    [super setTarget:aTarget];
+    [_cell setTarget:aTarget];
+}
+
+- (void)setAction:(SEL)anAction
+{
+    [super setAction:anAction];
+    [_cell setAction:anAction];
+}
+
+- (int)sendActionOn:(int)aMask
+{
+    [_cell sendActionOn:aMask];
+
+    return [super sendActionOn:aMask];
+}
+
+- (void)setEnabled:(BOOL)isEnabled
+{
+    [super setEnabled:isEnabled];
+    [_cell setEnabled:isEnabled];
+}
+
+- (void)setControlSize:(CPControlSize)aControlSize
+{
+    [super setControlSize:aControlSize];
+    [self _setCellControlSize:aControlSize];
+}
+
+/*
+    Gives the cell the control size. CPControl's initializer passes a theme
+    state where a control size belongs; the cell takes CPRegularControlSize
+    for it, as CPSegmentedControl's cell does.
+*/
+- (void)_setCellControlSize:(CPControlSize)aControlSize
+{
+    [_cell setControlSize:(typeof aControlSize === "number") ? aControlSize : CPRegularControlSize];
+}
+
+/*!
+    Returns the path: a URL, a string, or nil.
+*/
+- (id)objectValue
+{
+    return [_cell objectValue];
+}
+
+/*!
+    Sets the path from a URL or a string, or clears it for nil.
+    @throws CPInvalidArgumentException for any other value
+*/
+- (void)setObjectValue:(id)anObject
+{
+    [_cell setObjectValue:anObject];
+}
+
 // MARK: - Path
 
 /*!
-    Returns the URL of the path, which is also the control's object value,
-    or nil.
+    Returns the URL of the path, or nil.
 */
 - (CPURL)URL
 {
-    return nil;
+    return [_cell URL];
 }
 
 /*!
@@ -85,6 +225,7 @@
 */
 - (void)setURL:(CPURL)aURL
 {
+    [_cell setURL:aURL];
 }
 
 /*!
@@ -94,7 +235,10 @@
 */
 - (CPArray)pathItems
 {
-    return [];
+    return [_cell pathComponentCells].map(function(aCell)
+    {
+        return [CPPathControlItem _itemForPathComponentCell:aCell];
+    });
 }
 
 /*!
@@ -103,6 +247,10 @@
 */
 - (void)setPathItems:(CPArray)someItems
 {
+    [_cell setPathComponentCells:(someItems || []).map(function(anItem)
+    {
+        return [anItem _pathComponentCell];
+    })];
 }
 
 /*!
@@ -111,7 +259,9 @@
 */
 - (CPPathControlItem)clickedPathItem
 {
-    return nil;
+    var cell = [_cell clickedPathComponentCell];
+
+    return cell ? [CPPathControlItem _itemForPathComponentCell:cell] : nil;
 }
 
 // MARK: - Style and behaviour
@@ -122,11 +272,12 @@
 */
 - (CPPathStyle)pathStyle
 {
-    return CPPathStyleStandard;
+    return [_cell pathStyle];
 }
 
 - (void)setPathStyle:(CPPathStyle)aStyle
 {
+    [_cell setPathStyle:aStyle];
 }
 
 /*!
@@ -135,11 +286,12 @@
 */
 - (BOOL)isEditable
 {
-    return YES;
+    return [_cell isEditable];
 }
 
 - (void)setEditable:(BOOL)shouldBeEditable
 {
+    [_cell setEditable:shouldBeEditable];
 }
 
 /*!
@@ -148,11 +300,12 @@
 */
 - (CPArray)allowedTypes
 {
-    return nil;
+    return [_cell allowedTypes];
 }
 
 - (void)setAllowedTypes:(CPArray)someTypes
 {
+    [_cell setAllowedTypes:someTypes];
 }
 
 /*!
@@ -160,11 +313,12 @@
 */
 - (SEL)doubleAction
 {
-    return nil;
+    return [_cell doubleAction];
 }
 
 - (void)setDoubleAction:(SEL)anAction
 {
+    [_cell setDoubleAction:anAction];
 }
 
 /*!
@@ -172,11 +326,12 @@
 */
 - (id <CPPathControlDelegate>)delegate
 {
-    return nil;
+    return _delegate;
 }
 
 - (void)setDelegate:(id <CPPathControlDelegate>)aDelegate
 {
+    _delegate = aDelegate;
 }
 
 /*!
@@ -186,6 +341,19 @@
 */
 - (void)setDraggingSourceOperationMask:(CPDragOperation)aMask forLocal:(BOOL)isLocal
 {
+    if (isLocal)
+        _localDraggingSourceOperationMask = aMask;
+    else
+        _remoteDraggingSourceOperationMask = aMask;
+}
+
+/*!
+    Returns the drag operations a component dragged out of the control
+    allows, within the application or outside it.
+*/
+- (CPDragOperation)draggingSourceOperationMaskForLocal:(BOOL)isLocal
+{
+    return isLocal ? _localDraggingSourceOperationMask : _remoteDraggingSourceOperationMask;
 }
 
 // MARK: - Appearance
@@ -195,11 +363,12 @@
 */
 - (CPColor)backgroundColor
 {
-    return nil;
+    return [_cell backgroundColor];
 }
 
 - (void)setBackgroundColor:(CPColor)aColor
 {
+    [_cell setBackgroundColor:aColor];
 }
 
 /*!
@@ -207,11 +376,12 @@
 */
 - (CPString)placeholderString
 {
-    return nil;
+    return [_cell placeholderString];
 }
 
 - (void)setPlaceholderString:(CPString)aString
 {
+    [_cell setPlaceholderString:aString];
 }
 
 /*!
@@ -219,23 +389,12 @@
 */
 - (CPAttributedString)placeholderAttributedString
 {
-    return nil;
+    return [_cell placeholderAttributedString];
 }
 
 - (void)setPlaceholderAttributedString:(CPAttributedString)anAttributedString
 {
-}
-
-/*!
-    Returns the menu of the pop-up style, or nil.
-*/
-- (CPMenu)menu
-{
-    return nil;
-}
-
-- (void)setMenu:(CPMenu)aMenu
-{
+    [_cell setPlaceholderAttributedString:anAttributedString];
 }
 
 @end
@@ -252,7 +411,7 @@
 */
 - (CPPathComponentCell)clickedPathComponentCell
 {
-    return nil;
+    return [_cell clickedPathComponentCell];
 }
 
 /*!
@@ -260,7 +419,7 @@
 */
 - (CPArray)pathComponentCells
 {
-    return [];
+    return [_cell pathComponentCells];
 }
 
 /*!
@@ -268,6 +427,51 @@
 */
 - (void)setPathComponentCells:(CPArray)someCells
 {
+    [_cell setPathComponentCells:someCells];
+}
+
+@end
+
+var CPPathControlCellKey                    = @"CPPathControlCellKey",
+    CPPathControlDelegateKey                = @"CPPathControlDelegateKey",
+    CPPathControlLocalDragMaskKey           = @"CPPathControlLocalDraggingSourceOperationMaskKey",
+    CPPathControlRemoteDragMaskKey          = @"CPPathControlRemoteDraggingSourceOperationMaskKey";
+
+@implementation CPPathControl (CPCoding)
+
+- (id)initWithCoder:(CPCoder)aCoder
+{
+    self = [super initWithCoder:aCoder];
+
+    if (self)
+    {
+        [self _initPathControlDefaults];
+
+        _delegate = [aCoder decodeObjectForKey:CPPathControlDelegateKey];
+
+        if ([aCoder containsValueForKey:CPPathControlLocalDragMaskKey])
+            _localDraggingSourceOperationMask = [aCoder decodeIntForKey:CPPathControlLocalDragMaskKey];
+
+        if ([aCoder containsValueForKey:CPPathControlRemoteDragMaskKey])
+            _remoteDraggingSourceOperationMask = [aCoder decodeIntForKey:CPPathControlRemoteDragMaskKey];
+
+        [self setCell:[aCoder decodeObjectForKey:CPPathControlCellKey] || [[[[self class] cellClass] alloc] init]];
+    }
+
+    return self;
+}
+
+- (void)encodeWithCoder:(CPCoder)aCoder
+{
+    [super encodeWithCoder:aCoder];
+
+    [aCoder encodeObject:_cell forKey:CPPathControlCellKey];
+
+    if (_delegate)
+        [aCoder encodeConditionalObject:_delegate forKey:CPPathControlDelegateKey];
+
+    [aCoder encodeInt:_localDraggingSourceOperationMask forKey:CPPathControlLocalDragMaskKey];
+    [aCoder encodeInt:_remoteDraggingSourceOperationMask forKey:CPPathControlRemoteDragMaskKey];
 }
 
 @end
