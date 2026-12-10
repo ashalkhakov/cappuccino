@@ -39,6 +39,9 @@
     divider). Check boxes change the selection settings, and fields show the selection, the
     path to it, and the last action. The path is built here from the selected row of each
     column, because CPBrowser has no path API yet (AppKit's path, setPath: and pathSeparator).
+
+    A path control shows the same path as a row of components, the companion that canonical
+    AppKit offers a browser. It shows the path as a string, split on "/".
 */
 
 @import <Foundation/Foundation.j>
@@ -55,11 +58,12 @@ var BrowserTabMargin        = 20.0,
 
 @implementation BrowserTabViewController : KitchenSinkTabViewController
 {
-    CPArray     _tree;
-    CPBrowser   _browser;
-    CPTextField _selectionField;
-    CPTextField _pathField;
-    CPTextField _actionField;
+    CPArray         _tree;
+    CPBrowser       _browser;
+    CPTextField     _selectionField;
+    CPTextField     _pathField;
+    CPPathControl   _pathControl;
+    CPTextField     _actionField;
 }
 
 - (id)init
@@ -151,6 +155,13 @@ var BrowserTabMargin        = 20.0,
     y += BrowserTabFieldHeight + BrowserTabRowGap;
 
     _pathField = [self _addField:@"Path:" toView:containerView atY:y width:width];
+    y += BrowserTabFieldHeight + BrowserTabRowGap;
+
+    [self _addLabel:@"Path control:" toView:containerView atY:y];
+    _pathControl = [[CPPathControl alloc] initWithFrame:CGRectMake(BrowserTabMargin + BrowserTabLabelWidth, y + 1.0, width - BrowserTabLabelWidth, 22.0)];
+    [_pathControl setPlaceholderString:@"No selection"];
+    [_pathControl setAutoresizingMask:CPViewWidthSizable];
+    [containerView addSubview:_pathControl];
     y += BrowserTabFieldHeight + BrowserTabRowGap;
 
     _actionField = [self _addField:@"Last action:" toView:containerView atY:y width:width];
@@ -355,6 +366,7 @@ var BrowserTabMargin        = 20.0,
     }
 
     [_pathField setStringValue:@"/" + path.join(@"/")];
+    [_pathControl setObjectValue:path.length ? @"/" + path.join(@"/") : nil];
 }
 
 @end
