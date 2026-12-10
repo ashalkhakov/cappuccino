@@ -109,6 +109,15 @@ var STICKY_TIME_INTERVAL            = 0.4,
     _openEvent = anEvent;
     _scrollingState = _CPMenuManagerScrollingStateNone;
 
+    /*
+        2026-12-10: The pointer location of an earlier session is no guide to
+        this one. A periodic event has no location, and the manager reads the
+        last one in its place; a menu opened by a periodic event, as a held
+        press opens a segment's menu, would otherwise highlight an item under
+        a pointer that has moved on.
+    */
+    _lastGlobalLocation = nil;
+
     _constraintRect = aRect;
     _menuContainerStack = [aMenuContainer];
     _trackingCallback = aCallback;

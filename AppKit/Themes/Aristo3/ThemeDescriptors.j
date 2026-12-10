@@ -79,6 +79,8 @@ var A3ColorActiveText   = A3CPColorActiveText,
     svgMagnifier    = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MDAgNTAwIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLC01NTIuMzYyMTYpIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSwtNC4zNjA5NzkzLC03LjY3MDQ3ODUpIj48cGF0aCBkPSJNIDIzMi44Mzk1Miw2MTQuOTY3MDIgQSAxNTQuMDQ4MTYsMTU0LjA0Nzk0IDAgMCAwIDc4Ljc5MTUzLDc2OS4wMTM4MiAxNTQuMDQ4MTYsMTU0LjA0Nzk0IDAgMCAwIDIzMi44Mzk1Miw5MjMuMDYxODQgMTU0LjA0ODE2LDE1NC4wNDc5NCAwIDAgMCAzODYuODg3NTEsNzY5LjAxMzgyIDE1NC4wNDgxNiwxNTQuMDQ3OTQgMCAwIDAgMjMyLjgzOTUyLDYxNC45NjcwMiBaIG0gMCwyNi43NzYxMyBBIDEyOS45NTgzMiwxMjcuMjcwNyAwIDAgMSAzNjIuNzk4MzIsNzY5LjAxMzgyIDEyOS45NTgzMiwxMjcuMjcwNyAwIDAgMSAyMzIuODM5NTIsODk2LjI4NDQ5IDEyOS45NTgzMiwxMjcuMjcwNyAwIDAgMSAxMDIuODgxOTQsNzY5LjAxMzgyIDEyOS45NTgzMiwxMjcuMjcwNyAwIDAgMSAyMzIuODM5NTIsNjQxLjc0MzE1IFoiIGZpbGw9IiMyYjAwMDAiIC8+PHJlY3Qgcnk9IjE4LjA4MzQyIiByeD0iMzMuMjQ5NDQzIiB0cmFuc2Zvcm09Im1hdHJpeCgwLjY1MzE2NzY4LDAuNzU3MjEzMywtMC42MDY4OTA1MSwwLjc5NDc4NTQ1LDAsMCkiIHk9IjMxOS41NTQzMiIgeD0iNzk0Ljg3NzUiIGhlaWdodD0iMzYuMTY2ODQiIHdpZHRoPSIxNzMuMDI2NzUiIGZpbGw9IiMyYjAwMDAiIC8+PC9nPjwvZz48L3N2Zz4=')",
     svgCancel = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNzUgMzc1Ij48cGF0aCBmaWxsPSIjMzMzMzMzIiBkPSJNMTg3LjUgMi41YTE4NSAxODUgMCAwIDAtMTg1IDE4NSAxODUgMTg1IDAgMCAwIDE4NSAxODUgMTg1IDE4NSAxODUgMCAwIDE4NS0xODUgMTg1IDE4NSAwIDAgMC0xODUtMTg1em0tODUuOSA3OC45YTIwLjIgMjAuMiAwIDAgMSAxNC41IDYuMWw3MS40IDcxLjQgNzEuNC03MS40YTIwLjIgMjAuMiAwIDAgMSAxMy45LTYuMSAyMC4yIDIwLjIgMCAwIDEgMTQuNyAzNC43bC03MS40IDcxLjQgNzEuNCA3MS40YTIwLjIgMjAuMiAwIDEgMS0yOC42IDI4LjZsLTcxLjQtNzEuNC03MS40IDcxLjRhMjAuMiAyMC4yIDAgMSAxLTI4LjYtMjguNmw3MS40LTcxLjQtNzEuNC03MS40YTIwLjIgMjAuMiAwIDAgMSAxNC4xLTM0Ljd6Ii8+PC9zdmc+')";
     svgArrowRight   = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMCAxMCI+PHBhdGggZD0iTTIgMUw4IDVMMiA5WiIvPjwvc3ZnPg==')",
+    // A down-pointing chevron, drawn as a stroke, for a segment's menu indicator.
+    svgChevronDown  = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5IDYiPjxwYXRoIGQ9Ik0xIDFMNC41IDQuNUw4IDEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==')",
     // A right-pointing chevron, drawn as a stroke, for a browser's branch rows.
     svgChevronRight = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiAxMiI+PHBhdGggZD0iTTQuNSAyTDguNSA2TDQuNSAxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+')",
     svgPlus         = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHBhdGggZD0iTTggM3YxMG0tNS01aDEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0iY3VycmVudENvbG9yIiBmaWxsPSJub25lIi8+PC9zdmc+')",
@@ -6074,6 +6076,28 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
 {
     var segmentedControl = [self makeSegmentedControl],
 
+    /*
+        The menu indicator: a chevron in the colour of the label, so that it
+        changes with the segment's state as the label does.
+    */
+    menuIndicatorImage = function(aColor)
+    {
+        return [CPImage imageWithCSSDictionary:@{
+                                                "-webkit-mask-image": svgChevronDown,
+                                                "mask-image": svgChevronDown,
+                                                "background-color": aColor,
+                                                "-webkit-mask-size": "contain",
+                                                "mask-size": "contain",
+                                                "-webkit-mask-repeat": "no-repeat",
+                                                "mask-repeat": "no-repeat",
+                                                "-webkit-mask-position": "center",
+                                                "mask-position": "center"
+                                                }
+                              beforeDictionary:nil
+                               afterDictionary:nil
+                                          size:CGSizeMake(9, 6)];
+    },
+
     // ==========================================================
     // STANDARD THEME (Light)
     // ==========================================================
@@ -6384,6 +6408,19 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
      [@"text-color",                     A3CPColorInactiveText,                  [CPThemeStateSelected, CPThemeStateKeyWindow, CPThemeStateDisabled]],
      [@"text-color",                     A3CPColorInactiveText,                  CPThemeStateDisabled],
 
+     // Menu indicator, in the colour of the label; the widths are canonical AppKit's
+     [@"menu-indicator-image",           menuIndicatorImage(A3CPColorActiveText)],
+     [@"menu-indicator-image",           menuIndicatorImage(A3CPColorActiveText),   CPThemeStateSelected],
+     [@"menu-indicator-image",           menuIndicatorImage(A3CPColorDefaultText),  [CPThemeStateSelected, CPThemeStateKeyWindow]],
+     [@"menu-indicator-image",           menuIndicatorImage(A3CPColorInactiveText), [CPThemeStateSelected, CPThemeStateKeyWindow, CPThemeStateDisabled]],
+     [@"menu-indicator-image",           menuIndicatorImage(A3CPColorInactiveText), CPThemeStateDisabled],
+     [@"menu-indicator-width",           13.0],
+     [@"menu-indicator-width",           12.0,                                      CPThemeStateControlSizeSmall],
+     [@"menu-indicator-width",           12.0,                                      CPThemeStateControlSizeMini],
+
+     // A segment's menu opens as a pull-down menu does
+     [@"menu-offset",                    CGSizeMake(0, -1)],
+
      // Layout (Regular)
      [@"content-inset",              CGInsetMake(-1.0, 11.0, 0.0, 12.0)],
      [@"bezel-inset",                CGInsetMake(0.0, 0.0, 0.0, 0.0)],
@@ -6415,6 +6452,13 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
      // Explicitly override White text for HUD Disabled+Selected+KeyWindow state
      [@"text-color",                 [CPColor colorWithWhite:1 alpha:0.4],   [CPThemeStateHUD, CPThemeStateSelected, CPThemeStateKeyWindow, CPThemeStateDisabled]],
      [@"text-color",                 [CPColor colorWithWhite:1 alpha:0.4],   [CPThemeStateHUD, CPThemeStateDisabled]],
+
+     // HUD Menu Indicator
+     [@"menu-indicator-image",       menuIndicatorImage([CPColor whiteColor]),                     CPThemeStateHUD],
+     [@"menu-indicator-image",       menuIndicatorImage([CPColor whiteColor]),                     [CPThemeStateHUD, CPThemeStateSelected]],
+     [@"menu-indicator-image",       menuIndicatorImage([CPColor whiteColor]),                     [CPThemeStateHUD, CPThemeStateSelected, CPThemeStateKeyWindow]],
+     [@"menu-indicator-image",       menuIndicatorImage([CPColor colorWithWhite:1 alpha:0.4]),     [CPThemeStateHUD, CPThemeStateSelected, CPThemeStateKeyWindow, CPThemeStateDisabled]],
+     [@"menu-indicator-image",       menuIndicatorImage([CPColor colorWithWhite:1 alpha:0.4]),     [CPThemeStateHUD, CPThemeStateDisabled]],
 
      // HUD Center Segment
      [@"center-segment-bezel-color",     hudCenterBezelColor,                [CPThemeStateHUD, CPThemeStateNormal]],

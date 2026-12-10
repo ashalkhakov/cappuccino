@@ -46,6 +46,21 @@
 - (void)tearDown
 {
     [cell _cancelTracking];
+    [CPEvent stopPeriodicEvents];
+}
+
+- (void)sendPeriodicEvent
+{
+    [CPApp sendEvent:[CPEvent otherEventWithType:CPPeriodic location:CGPointMakeZero() modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0]];
+}
+
+- (CPMenu)menu
+{
+    var menu = [[CPMenu alloc] initWithTitle:@"Menu"];
+
+    [menu addItemWithTitle:@"Item" action:nil keyEquivalent:@""];
+
+    return menu;
 }
 
 - (CPEvent)event:(CPEventType)aType at:(CGPoint)aPoint
@@ -213,6 +228,106 @@
 
     [self assert:-1 equals:[cell selectedSegment]];
     [self assert:[] equals:[target actions]];
+}
+
+// MARK: - Segment menus
+
+- (void)testAClickOnASegmentWithAMenuChoosesTheSegment
+{
+    [cell setMenu:[self menu] forSegment:1];
+
+    [self click:50.0];
+
+    [self assert:@"010" equals:[self flags]];
+    [self assert:[@"1 010"] equals:[target actions]];
+    [self assertFalse:cell._isAwaitingSegmentMenu];
+}
+
+- (void)testAHeldPressOnASegmentWithAMenuEndsThePressWithoutChoosing
+{
+    [cell setSelectedSegment:0];
+    [cell setMenu:[self menu] forSegment:1];
+
+    [self press:50.0];
+    [self assertTrue:cell._isAwaitingSegmentMenu];
+
+    [self sendPeriodicEvent];
+
+    [self assertFalse:[cell _isTracking]];
+    [self assertFalse:cell._isAwaitingSegmentMenu];
+
+    [self releaseAt:50.0];
+
+    [self assert:@"100" equals:[self flags]];
+    [self assert:[] equals:[target actions]];
+}
+
+- (void)testAHeldPressWithoutAMenuKeepsTracking
+{
+    [cell setMenu:[self menu] forSegment:1];
+
+    [self press:10.0];
+    [self assertFalse:cell._isAwaitingSegmentMenu];
+
+    [self sendPeriodicEvent];
+    [self releaseAt:10.0];
+
+    [self assert:@"100" equals:[self flags]];
+    [self assert:[@"0 100"] equals:[target actions]];
+}
+
+- (void)testAnEmptyMenuIsNotAwaited
+{
+    [cell setMenu:[[CPMenu alloc] initWithTitle:@"Empty"] forSegment:1];
+
+    [self press:50.0];
+
+    [self assertFalse:cell._isAwaitingSegmentMenu];
+}
+
+- (void)testThePressAwaitsTheMenuOfTheSegmentUnderIt
+{
+    [cell setMenu:[self menu] forSegment:1];
+
+    [self press:10.0];
+    [self drag:50.0];
+    [self assertTrue:cell._isAwaitingSegmentMenu];
+
+    [self drag:100.0];
+    [self assertFalse:cell._isAwaitingSegmentMenu];
+
+    [self sendPeriodicEvent];
+    [self releaseAt:100.0];
+
+    [self assert:@"001" equals:[self flags]];
+    [self assert:[@"2 001"] equals:[target actions]];
+}
+
+- (void)testADisabledSegmentDoesNotOpenItsMenu
+{
+    [cell setMenu:[self menu] forSegment:1];
+    [cell setEnabled:NO forSegment:1];
+
+    [self press:50.0];
+
+    [self assertFalse:cell._isAwaitingSegmentMenu];
+}
+
+- (void)testCancellingEndsTheWaitForAMenu
+{
+    [cell setMenu:[self menu] forSegment:1];
+
+    [self press:50.0];
+    [cell _cancelTracking];
+
+    [self assertFalse:cell._isAwaitingSegmentMenu];
+}
+
+- (void)testTheCellDoesNotReturnASegmentMenuForAnEvent
+{
+    [cell setMenu:[self menu] forSegment:1];
+
+    [self assertNull:[cell menuForEvent:[self event:CPRightMouseDown at:CGPointMake(50.0, 10.0)] inRect:cellFrame ofView:view]];
 }
 
 // MARK: - Hit testing

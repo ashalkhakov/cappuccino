@@ -21,6 +21,9 @@
  */
 
 @import "CPSegmentedCellCore.j"
+@import "CPEvent.j"
+
+@class CPMenu
 
 /*
     2026-12-09: Tracking follows CPCell's asynchronous session
@@ -46,6 +49,29 @@
     Each change of the tracked segment tells the control view, which draws
     again.
 */
+
+/*
+    2026-12-10: Segment menus follow canonical AppKit (macOS 27.3):
+    - A press held on an enabled segment that has a menu opens the menu,
+      after about a quarter of a second (0.27 to 0.29 seconds measured from
+      the press to the opening). A shorter click chooses the segment as any
+      click does. The menu indicator changes only the drawing and the
+      width: the menu opens on a held press with or without it.
+    - Opening the menu ends the press: the segment is not chosen and no
+      action is sent. Choosing an item sends only the item's action, and
+      the selection does not change.
+    - A right press shows the control's contextual menu, never a segment's
+      menu: -menuForEvent:inRect:ofView: does not return a segment's menu.
+    Cappuccino waits for the hold with CPEvent's periodic events, which
+    reach the cell through its tracking session. When one arrives, the cell
+    is waiting for no other event, so the session can end there and leave
+    the press to the menu. The wait starts again when the press moves to another
+    segment. The menu opens below the segment, aligned with its left edge,
+    at least as wide as the segment, as a pull-down menu opens below its
+    button; the theme's "menu-offset" moves it. While the menu is open the
+    segment keeps its pressed look, as a pop-up button keeps its own.
+*/
+var CPSegmentedCellMenuDelay = 0.25;
 
 @implementation CPSegmentedCell (Tracking)
 
@@ -100,6 +126,7 @@
 - (BOOL)startTrackingAt:(CGPoint)startPoint inView:(CPView)aView
 {
     [self _trackSegmentAtPoint:startPoint inView:aView];
+    [self _awaitMenuOfTrackedSegment];
 
     return YES;
 }
@@ -109,9 +136,107 @@
 */
 - (BOOL)continueTracking:(CGPoint)lastPoint at:(CGPoint)currentPoint inView:(CPView)aView
 {
+    var previousSegment = _trackedSegment;
+
     [self _trackSegmentAtPoint:currentPoint inView:aView];
 
+    if (_trackedSegment !== previousSegment)
+        [self _awaitMenuOfTrackedSegment];
+
     return YES;
+}
+
+/*
+    Starts the wait for a held press if the tracked segment has a menu with
+    items, and otherwise ends any wait.
+*/
+- (void)_awaitMenuOfTrackedSegment
+{
+    [self _stopAwaitingSegmentMenu];
+
+    var menu = _trackedSegment !== -1 ? _segments[_trackedSegment]._menu : nil;
+
+    if (!menu || [menu numberOfItems] <= 0)
+        return;
+
+    _isAwaitingSegmentMenu = YES;
+
+    /*
+        The first periodic event comes one period after the start.
+    */
+    [CPEvent startPeriodicEventsAfterDelay:0.0 withPeriod:CPSegmentedCellMenuDelay];
+}
+
+/*
+    Ends the wait for a held press, if there is one.
+*/
+- (void)_stopAwaitingSegmentMenu
+{
+    if (!_isAwaitingSegmentMenu)
+        return;
+
+    _isAwaitingSegmentMenu = NO;
+    [CPEvent stopPeriodicEvents];
+}
+
+/*
+    Opens the menu of the tracked segment when the press has been held; the
+    other events of the session go to CPCell.
+*/
+- (void)_handleTrackingEvent:(CPEvent)anEvent
+{
+    if ([anEvent type] === CPPeriodic && _isAwaitingSegmentMenu && _trackingSession)
+    {
+        [self _openMenuOfTrackedSegment];
+        return;
+    }
+
+    [super _handleTrackingEvent:anEvent];
+}
+
+/*
+    Ends the press without choosing a segment and opens the menu of the
+    tracked segment below it. CPCell calls -_handleTrackingEvent: with no
+    further event awaited, so ending the session here leaves the press to
+    the menu.
+*/
+- (void)_openMenuOfTrackedSegment
+{
+    var segment = _trackedSegment,
+        session = _trackingSession,
+        view = session.view,
+        menu = _segments[segment]._menu,
+        frame = [self _segmentFramesInFrame:session.frame inView:view][segment];
+
+    [self _cancelTracking];
+
+    if (![view window])
+        return;
+
+    [self _setTrackedSegment:segment];
+
+    var cell = self,
+        offset = [self _themeValueForAttribute:@"menu-offset" forSegment:segment inView:view] || CGSizeMakeZero(),
+        location = CGPointMake(CGRectGetMinX(frame) + offset.width, CGRectGetMaxY(frame) + offset.height),
+        minimumWidth = [menu minimumWidth];
+
+    if ([view hasThemeState:CPThemeStateHUD])
+        [menu setThemeState:CPThemeStateHUD];
+    else
+        [menu unsetThemeState:CPThemeStateHUD];
+
+    [menu setMinimumWidth:Math.max(minimumWidth, CGRectGetWidth(frame))];
+
+    [menu _popUpMenuPositioningItem:nil
+                         atLocation:location
+                               topY:CGRectGetMinY(frame)
+                            bottomY:CGRectGetMaxY(frame)
+                             inView:view
+                           callback:function(aMenu)
+    {
+        [aMenu setMinimumWidth:minimumWidth];
+        [cell _clearTrackedSegment];
+    }];
 }
 
 /*!
@@ -154,6 +279,8 @@
 {
     var view = _trackingSession ? _trackingSession.view : nil;
 
+    [self _stopAwaitingSegmentMenu];
+
     if (view)
         [self _trackSegmentAtPoint:aPoint inView:view];
 
@@ -167,6 +294,7 @@
 */
 - (void)_cancelTracking
 {
+    [self _stopAwaitingSegmentMenu];
     [super _cancelTracking];
     [self _clearTrackedSegment];
 }
@@ -177,7 +305,8 @@
 
     2026-12-09: For CPSegmentedControl's -drawSegmentBezel:highlight:, kept
     from its earlier form for compatibility, which a control that tracks
-    the pointer itself (CPTabView's tabs) uses. The segment becomes the
+    the pointer itself (CPTabView's tabs) uses. The cell uses it too, to
+    keep a segment pressed while its menu is open. The segment becomes the
     tracked segment, so in the momentary modes it also reads as selected,
     as a pressed segment does.
 */

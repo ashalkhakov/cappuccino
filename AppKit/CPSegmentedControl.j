@@ -82,7 +82,10 @@
             @"right-segment-bezel-color": [CPNull null],
             @"center-segment-bezel-color": [CPNull null],
             @"divider-bezel-color": [CPNull null],
-            @"divider-thickness": 1.0
+            @"divider-thickness": 1.0,
+            @"menu-indicator-image": [CPNull null],
+            @"menu-indicator-width": 0.0,
+            @"menu-offset": CGSizeMakeZero()
         };
 }
 

@@ -30,8 +30,9 @@
     2026-12-09: Drawing follows CPCell's model (CPCell+Drawing.j): the
     elements belong to the control view and are kept and updated in place.
     Each segment has its own named elements: "segment-bezel-N" for its
-    bezel, "segment-label-N" for its label and "segment-image-N" (with
-    "segment-image-N-css" for a CSS-based image) for its image. Elements of
+    bezel, "segment-label-N" for its label, "segment-image-N" (with
+    "segment-image-N-css" for a CSS-based image) for its image and
+    "segment-menu-indicator-N" (and "-css") for its menu indicator. Elements of
     segments that no longer exist are hidden.
 
     The bezels come from the control view's theme, in each segment's own
@@ -115,9 +116,12 @@ var CPSegmentedCellDrawnCounts = new WeakMap();
                 count = frames.length;
 
             for (var i = 0; i < count; i++)
+            {
                 [cell drawSegment:i inFrame:[cell _contentFrameForSegment:i bezelFrame:frames[i] inView:aView] withView:aView];
+                [cell _drawMenuIndicatorOfSegment:i inFrame:[cell _menuIndicatorFrameForSegment:i bezelFrame:frames[i] inView:aView] view:aView];
+            }
 
-            [cell _hideElementsNamed:[@"segment-label-", @"segment-image-"] beyondCount:count key:@"content" inView:aView];
+            [cell _hideElementsNamed:[@"segment-label-", @"segment-image-", @"segment-menu-indicator-"] beyondCount:count key:@"content" inView:aView];
         }];
     }
     finally
@@ -288,6 +292,36 @@ var CPSegmentedCellDrawnCounts = new WeakMap();
         [self _drawLabel:label ofSegment:aSegment inFrame:labelFrame view:aView];
     else
         _CPCellHideElement([aView _cellDrawingElement:labelName forCell:self]);
+}
+
+/*
+    Draws the menu indicator of a segment, centred in aFrame, or hides it
+    if aFrame is empty or the theme gives no image.
+
+    2026-12-10: The indicator is drawn by the cell, outside
+    -drawSegment:inFrame:withView:, so that a subclass that draws its own
+    content keeps the indicator. The theme's "menu-indicator-image" gives
+    it in the segment's theme state, so that it takes the colour of the
+    label.
+*/
+- (void)_drawMenuIndicatorOfSegment:(CPInteger)aSegment inFrame:(CGRect)aFrame view:(CPView)aView
+{
+    var name = @"segment-menu-indicator-" + aSegment,
+        image = CGRectIsEmpty(aFrame) ? nil : [self _themeValueForAttribute:@"menu-indicator-image" forSegment:aSegment inView:aView];
+
+    if (!image)
+    {
+        _CPCellHideElement([aView _cellDrawingElement:name forCell:self]);
+        _CPCellHideElement([aView _cellDrawingElement:name + @"-css" forCell:self]);
+        return;
+    }
+
+    var size = [image size] || CGSizeMakeZero(),
+        imageFrame = CGRectMake(Math.round(CGRectGetMidX(aFrame) - size.width / 2.0), Math.round(CGRectGetMidY(aFrame) - size.height / 2.0), size.width, size.height);
+
+    _CPCellDrawImage(aView, self, name, image, imageFrame);
+
+    [aView _cellDrawingElement:([image isCSSBased] ? name + @"-css" : name) forCell:self].style.zIndex = "2";
 }
 
 /*

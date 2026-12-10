@@ -34,8 +34,8 @@
       overlap by that width and their borders fall on one line.
     A segment with a width of 0 fits its content: the label, measured in
     the cell's font, plus one point for a fractional pixel at its right
-    edge (4 points if it has no label), the image, the space between them
-    and the content inset. These are the measures of the present
+    edge (4 points if it has no label), the image, the space between them,
+    the menu indicator and the content inset. These are the measures of the present
     CPSegmentedControl, with two differences. The present control overlaps
     neighbours by a fixed 2 points and widens the end segments by the
     divider thickness to make up for it; the cell overlaps them by the
@@ -91,6 +91,26 @@ var CPSegmentedCellImageLabelSpacing = 3.0;
 }
 
 /*
+    Returns the width of the menu indicator of a segment in aView, or 0 if
+    the segment does not show one.
+
+    2026-12-10: Canonical AppKit widens a segment that shows a menu
+    indicator, whether or not the segment has a menu: by 13 points at the
+    regular and large sizes and by 12 at the small and mini sizes (macOS
+    27.3). The theme's "menu-indicator-width" gives the width, and the
+    indicator takes it at the right of the segment's content.
+*/
+- (float)_menuIndicatorWidthForSegment:(CPInteger)aSegment inView:(CPView)aView
+{
+    var segment = [self _segmentAtIndex:aSegment];
+
+    if (!segment || !segment._showsMenuIndicator)
+        return 0.0;
+
+    return [self _themeValueForAttribute:@"menu-indicator-width" forSegment:aSegment inView:aView] || 0.0;
+}
+
+/*
     Returns the width that a segment needs to show its content in aView.
 */
 - (float)_fittingWidthForSegment:(CPInteger)aSegment inView:(CPView)aView
@@ -102,6 +122,8 @@ var CPSegmentedCellImageLabelSpacing = 3.0;
 
     if (image)
         width += [image size].width + (label ? CPSegmentedCellImageLabelSpacing : 0.0);
+
+    width += [self _menuIndicatorWidthForSegment:aSegment inView:aView];
 
     return Math.ceil(width + contentInset.left + contentInset.right);
 }
@@ -216,9 +238,41 @@ var CPSegmentedCellImageLabelSpacing = 3.0;
 }
 
 /*
-    Returns the frame of the content of a segment, inside aBezelFrame.
+    Returns the frame of the content of a segment, inside aBezelFrame: the
+    image and the label, without the menu indicator.
 */
 - (CGRect)_contentFrameForSegment:(CPInteger)aSegment bezelFrame:(CGRect)aBezelFrame inView:(CPView)aView
+{
+    var frame = [self _contentAndIndicatorFrameForSegment:aSegment bezelFrame:aBezelFrame inView:aView];
+
+    frame.size.width = Math.max(0.0, CGRectGetWidth(frame) - [self _menuIndicatorWidthForSegment:aSegment inView:aView]);
+
+    return frame;
+}
+
+/*
+    Returns the frame of the menu indicator of a segment, inside
+    aBezelFrame: the right part of its content area, or a zero rectangle if
+    the segment does not show one.
+*/
+- (CGRect)_menuIndicatorFrameForSegment:(CPInteger)aSegment bezelFrame:(CGRect)aBezelFrame inView:(CPView)aView
+{
+    var width = [self _menuIndicatorWidthForSegment:aSegment inView:aView];
+
+    if (width <= 0.0)
+        return CGRectMakeZero();
+
+    var frame = [self _contentAndIndicatorFrameForSegment:aSegment bezelFrame:aBezelFrame inView:aView],
+        indicatorWidth = Math.min(width, CGRectGetWidth(frame));
+
+    return CGRectMake(CGRectGetMaxX(frame) - indicatorWidth, CGRectGetMinY(frame), indicatorWidth, CGRectGetHeight(frame));
+}
+
+/*
+    Returns the area inside aBezelFrame that the content inset leaves for
+    the content of a segment and its menu indicator.
+*/
+- (CGRect)_contentAndIndicatorFrameForSegment:(CPInteger)aSegment bezelFrame:(CGRect)aBezelFrame inView:(CPView)aView
 {
     var contentInset = [self _themeValueForAttribute:@"content-inset" forSegment:aSegment inView:aView] || CGInsetMakeZero();
 

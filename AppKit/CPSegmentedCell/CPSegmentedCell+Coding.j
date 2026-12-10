@@ -39,6 +39,7 @@
     });
 
     copy._trackedSegment = -1;
+    copy._isAwaitingSegmentMenu = NO;
     copy._doubleValueForSelectedSegment = 0.0;
 
     return copy;

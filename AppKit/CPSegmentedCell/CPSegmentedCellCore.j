@@ -84,6 +84,9 @@ function _CPSegmentedCellRaiseRange(aCell, aSelectorName, anIndex, aBound)
     /* The segment under a press while the cell tracks, or -1 */
     CPInteger                   _trackedSegment;
 
+    /* YES while a press waits to open the menu of the tracked segment */
+    BOOL                        _isAwaitingSegmentMenu;
+
     /* Settings that canonical AppKit declares only on NSSegmentedControl */
     CPSegmentDistribution       _segmentDistribution;
     BOOL                        _isSpringLoaded;
@@ -119,6 +122,7 @@ function _CPSegmentedCellRaiseRange(aCell, aSelectorName, anIndex, aBound)
     _trackingMode = CPSegmentSwitchTrackingSelectOne;
     _segmentStyle = CPSegmentStyleAutomatic;
     _trackedSegment = -1;
+    _isAwaitingSegmentMenu = NO;
 
     _segmentDistribution = CPSegmentDistributionFill;
     _isSpringLoaded = NO;

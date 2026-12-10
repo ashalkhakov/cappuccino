@@ -315,6 +315,84 @@
     [self assertNull:[view _cellDrawingElement:@"segment-image-0" forCell:cell]];
 }
 
+// MARK: - Menu indicator
+
+- (CPImage)indicatorImage:(CPString)aColor
+{
+    return [CPImage imageWithCSSDictionary:@{ @"background-color": aColor } size:CGSizeMake(9.0, 6.0)];
+}
+
+- (void)testTheMenuIndicatorWidensItsSegmentWithOrWithoutAMenu
+{
+    var cell = [self cellWithWidths:[0.0, 0.0]];
+
+    [view setValue:13.0 forThemeAttribute:@"menu-indicator-width"];
+    [cell _setSegmentDistribution:CPSegmentDistributionFit];
+    [cell _setShowsMenuIndicator:YES forSegment:0];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 300.0, 22.0) inView:view];
+
+    /* No label: 4 points, the inset 23 and the indicator 13; the second segment has no indicator. */
+    [self assertElement:[self bezel:0 of:cell] frame:CGRectMake(0.0, 0.0, 40.0, 22.0)];
+    [self assertElement:[self bezel:1 of:cell] frame:CGRectMake(39.0, 0.0, 27.0, 22.0)];
+    [cell setControlView:view];
+    [self assert:66 equals:[cell cellSize].width];
+}
+
+- (void)testTheMenuIndicatorIsDrawnAtTheRightOfTheContent
+{
+    var cell = [self cellWithWidths:[80.0]];
+
+    [view setValue:13.0 forThemeAttribute:@"menu-indicator-width"];
+    [view setValue:[self indicatorImage:@"red"] forThemeAttribute:@"menu-indicator-image"];
+    [cell setLabel:@"Label" forSegment:0];
+    [cell _setAlignment:CPRightTextAlignment forSegment:0];
+    [cell _setShowsMenuIndicator:YES forSegment:0];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 300.0, 22.0) inView:view];
+
+    var indicator = [view _cellDrawingElement:@"segment-menu-indicator-0-css" forCell:cell],
+        label = [view _cellDrawingElement:@"segment-label-0" forCell:cell];
+
+    /* Content 12 to 69 across; the indicator takes 56 to 69 and centres its 9 by 6 image there. */
+    [self assert:@"DIV" equals:indicator.tagName];
+    [self assert:@"red" equals:indicator.style["background-color"]];
+    [self assertElement:indicator frame:CGRectMake(58.0, 8.0, 9.0, 6.0)];
+
+    /* A right-aligned label ends where the indicator begins. */
+    [self assert:56 equals:parseFloat(label.style.left) + parseFloat(label.style.width)];
+}
+
+- (void)testTheMenuIndicatorTakesTheStateOfItsSegment
+{
+    var cell = [self cellWithWidths:[80.0]];
+
+    [view setValue:13.0 forThemeAttribute:@"menu-indicator-width"];
+    [view setValue:[self indicatorImage:@"red"] forThemeAttribute:@"menu-indicator-image"];
+    [view setValue:[self indicatorImage:@"blue"] forThemeAttribute:@"menu-indicator-image" inState:CPThemeStateSelected];
+    [cell _setShowsMenuIndicator:YES forSegment:0];
+    [cell setSelectedSegment:0];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 300.0, 22.0) inView:view];
+
+    [self assert:@"blue" equals:[view _cellDrawingElement:@"segment-menu-indicator-0-css" forCell:cell].style["background-color"]];
+}
+
+- (void)testATurnedOffMenuIndicatorIsHidden
+{
+    var cell = [self cellWithWidths:[80.0, 80.0]];
+
+    [view setValue:13.0 forThemeAttribute:@"menu-indicator-width"];
+    [view setValue:[self indicatorImage:@"red"] forThemeAttribute:@"menu-indicator-image"];
+    [cell _setShowsMenuIndicator:YES forSegment:0];
+    [cell _setShowsMenuIndicator:YES forSegment:1];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 300.0, 22.0) inView:view];
+
+    [cell _setShowsMenuIndicator:NO forSegment:0];
+    [cell setSegmentCount:1];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 300.0, 22.0) inView:view];
+
+    [self assert:@"none" equals:[view _cellDrawingElement:@"segment-menu-indicator-0-css" forCell:cell].style.display];
+    [self assert:@"none" equals:[view _cellDrawingElement:@"segment-menu-indicator-1-css" forCell:cell].style.display];
+}
+
 // MARK: - Interior background style
 
 - (void)testASelectedSegmentInTheKeyWindowIsEmphasized
@@ -366,7 +444,9 @@
         @"left-segment-bezel-color": [CPNull null],
         @"right-segment-bezel-color": [CPNull null],
         @"center-segment-bezel-color": [CPNull null],
-        @"divider-thickness": [CPNull null]
+        @"divider-thickness": [CPNull null],
+        @"menu-indicator-image": [CPNull null],
+        @"menu-indicator-width": [CPNull null]
     };
 }
 
