@@ -97,6 +97,10 @@ A3DefineDarkThemeColor(@"menuBorderColor", [CPColor colorWithCSSString:@"rgba(0,
 A3DefineDarkThemeColor(@"textfieldActiveBorderColor", [CPColor colorWithCSSString:@"rgba(0,0,0,0.70)"]);
 A3DefineDarkThemeColor(@"textfieldInactiveBorderColor", [CPColor colorWithCSSString:@"rgba(0,0,0,0.40)"]);
 
+// Scroll views
+
+A3DefineDarkThemeColor(@"scrollViewLineBorderColor", [CPColor colorWithCSSString:@"rgba(255,255,255,0.85)"]);
+
 // Tables
 
 /*

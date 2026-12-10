@@ -28,7 +28,7 @@
 @class CPScrollView
 @class CPApp
 
-@global CPLineBorder
+@global CPBezelBorder
 
 
 /*!
@@ -341,11 +341,17 @@ var ListColumnIdentifier = @"1";
 {
     var scroll = [[CPScrollView alloc] initWithFrame:aFrame];
 
-    // Remove border for HUD to avoid double borders (Window Border + ScrollView Border)
+    /*
+        Remove border for HUD to avoid double borders (Window Border + ScrollView Border).
+
+        2026-12-10: Otherwise the list takes the bezel border, the thin light edge it has always
+        shown. It asked for the line border, which Aristo3 drew as the bezel; the line border is
+        now a solid dark line, too heavy for the edge of a list.
+    */
     if ([_dataSource respondsToSelector:@selector(hasThemeState:)] && [_dataSource hasThemeState:CPThemeStateHUD])
         [scroll setBorderType:CPNoBorder];
     else
-        [scroll setBorderType:CPLineBorder];
+        [scroll setBorderType:CPBezelBorder];
 
     [scroll setAutohidesScrollers:NO];
     [scroll setHasVerticalScroller:YES];

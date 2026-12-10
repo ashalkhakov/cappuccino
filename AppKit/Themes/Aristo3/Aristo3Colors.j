@@ -182,6 +182,10 @@ A3ColorMenuBorder                   = A3DefineThemeColor(@"menuBorderColor", [CP
 A3ColorTextfieldActiveBorder        = A3DefineThemeColor(@"textfieldActiveBorderColor", [CPColor colorWithCSSString:@"rgba(0,0,0,0.25)"]);
 A3ColorTextfieldInactiveBorder      = A3DefineThemeColor(@"textfieldInactiveBorderColor", [CPColor colorWithCSSString:@"rgba(0,0,0,0.20)"]);
 
+// Scroll views
+
+A3ColorScrollViewLineBorder         = A3DefineThemeColor(@"scrollViewLineBorderColor", [CPColor colorWithCSSString:@"rgba(0,0,0,0.85)"]);
+
 // Tables
 
 /*

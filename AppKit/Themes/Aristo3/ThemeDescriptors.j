@@ -2250,6 +2250,21 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
                                                       @"transition-property": @"box-shadow, border"
                                                       }],
 
+    /*
+        2026-12-10: The line border is a plain solid line, as canonical AppKit draws
+        NSLineBorder, distinct from the bezel. It was the bezel, so a scroll view could not
+        show a line border at all. The line is dark in the light appearance and light in the
+        dark, as a label is.
+    */
+    lineCssColor = [CPColor colorWithCSSDictionary:@{
+                                                     @"background-color": A3ColorBackgroundWhite,
+                                                     @"border-color": A3ColorScrollViewLineBorder,
+                                                     @"border-style": @"solid",
+                                                     @"border-width": @"1px",
+                                                     @"border-radius": @"0px",
+                                                     @"box-sizing": @"border-box"
+                                                     }],
+
     bezelFocusedCssColor = [CPColor colorWithCSSDictionary:@{
                                                              @"background-color": A3ColorBackgroundWhite,
                                                              @"border-color": A3ColorBorderBlue,
@@ -2292,7 +2307,7 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
         bordered bezel, so a scroll view whose border type changed to CPNoBorder kept a
         border. The cause: the bezel was copied to every border type.
      */
-     [@"background-color-line-border",      bezelCssColor],
+     [@"background-color-line-border",      lineCssColor],
      [@"background-color-line-border",      bezelFocusedCssColor,       [CPThemeStateFirstResponder, CPThemeStateKeyWindow]],
      [@"background-color-bezel-border",     bezelCssColor],
      [@"background-color-bezel-border",     bezelFocusedCssColor,       [CPThemeStateFirstResponder, CPThemeStateKeyWindow]],
