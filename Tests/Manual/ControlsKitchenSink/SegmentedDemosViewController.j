@@ -32,8 +32,9 @@
     - Navigation: Back and Forward, where a click steps once and a held press shows the history.
     - View Options: a view switcher whose segments each offer that view's sort order on a held
       press, without switching views.
-    - Zoom: zoom out, the magnification and zoom in, where a click on the magnification returns
-      to 100% and a held press offers every level.
+    - Zoom: zoom out, the scale and zoom in over a drawing, where a click on the scale returns to
+      100% and a held press offers every level. The drawing zooms by -scaleUnitSquareToSize:, as
+      in a drawing program, and a readout shows the model, so the demo also checks scaling.
     - Audio Transport: waits for tool tips on its segments.
 
     The first three show one pattern from three sides: a segment that acts on a click and offers
@@ -61,21 +62,107 @@ var SegmentedDemosMargin        = 15.0,
     SegmentedDemosZoomLevels    = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 4.0];
 
 /*
-    The content of the zoom demo: figures on a grid, all of them views styled with CSS, so that
-    nothing is drawn into a canvas. The grid is the CSS background of the content view, and each
-    figure is a view with a CSS colour: a fill, a border, rounded corners. The figures sit in a
-    group that stays at the centre of the content view however large it grows; the demo sizes the
-    content view to fill the visible area even at the smallest magnification. It is document
-    content, so its colours do not follow the appearance.
-
-    A press and drag anywhere on the content pans the view, as in a drawing or image
-    application: the content follows the pointer at any magnification. The cursor changes only
-    with the press: the closed hand while the content is held, the arrow again on the release.
-    A press on a figure pans too, because the figures pass their pointer events up to this view.
+    A figure in the zoom demo's drawing: a view styled with CSS. A click on it selects it, so
+    that the view the click reaches tells whether hit testing is right at the current scale.
 */
-@implementation _SegmentedZoomContentView : CPView
+@implementation _SegmentedZoomFigure : CPView
+
+- (void)mouseDown:(CPEvent)anEvent
 {
+    [[[self superview] superview] selectFigure:self];
+}
+
+@end
+
+/*
+    A figure that draws itself in -drawRect: with CGContext: a five-pointed star with an outline.
+    It stands for the figures of a drawing program, which draw with these primitives, and it is
+    the case that matters most under -scaleUnitSquareToSize:: it must stay whole and in place at
+    every scale.
+*/
+@implementation _SegmentedZoomDrawnFigure : _SegmentedZoomFigure
+
+- (void)drawRect:(CGRect)aRect
+{
+    var context = [[CPGraphicsContext currentContext] graphicsPort],
+        bounds = [self bounds],
+        centre = CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds)),
+        outer = MIN(CGRectGetWidth(bounds), CGRectGetHeight(bounds)) / 2.0 - 2.0,
+        inner = outer * 0.45;
+
+    [self _addStarPathToContext:context centre:centre outer:outer inner:inner];
+    CGContextSetFillColor(context, [CPColor colorWithRed:0.95 green:0.75 blue:0.25 alpha:1.0]);
+    CGContextFillPath(context);
+
+    [self _addStarPathToContext:context centre:centre outer:outer inner:inner];
+    CGContextSetStrokeColor(context, [CPColor colorWithWhite:0.3 alpha:1.0]);
+    CGContextSetLineWidth(context, 1.5);
+    CGContextStrokePath(context);
+}
+
+/*
+    Adds a closed five-pointed star to the path of aContext, its points on a circle of radius
+    anOuter and its inner corners on a circle of radius anInner, round aCentre.
+*/
+- (void)_addStarPathToContext:(CGContext)aContext centre:(CGPoint)aCentre outer:(float)anOuter inner:(float)anInner
+{
+    CGContextBeginPath(aContext);
+
+    for (var i = 0; i < 10; i++)
+    {
+        var radius = (i % 2) ? anInner : anOuter,
+            angle = -Math.PI / 2.0 + i * Math.PI / 5.0,
+            x = aCentre.x + radius * Math.cos(angle),
+            y = aCentre.y + radius * Math.sin(angle);
+
+        if (i === 0)
+            CGContextMoveToPoint(aContext, x, y);
+        else
+            CGContextAddLineToPoint(aContext, x, y);
+    }
+
+    CGContextClosePath(aContext);
+}
+
+@end
+
+/*
+    The selection marker: a dashed outline that lets clicks through to the figure beneath it.
+*/
+@implementation _SegmentedZoomSelectionMarker : CPView
+
+- (CPView)hitTest:(CGPoint)aPoint
+{
+    return nil;
+}
+
+@end
+
+/*
+    The drawing of the zoom demo, zoomed as a drawing program zooms its drawing view: by
+    -scaleUnitSquareToSize:, which scales the view's own coordinate system, while the frame is
+    set to the drawing's size at the scale, so that the scroll view's extent follows. The clip
+    view itself is never scaled. Everything inside is in drawing coordinates:
+    - a grid in the style of a blueprint, which is the view's CSS background: white lines on a
+      blue close to that of Apple's Xcode and TestFlight icons, faint every 20 points and
+      stronger every 100;
+    - four figures in a group at the centre of the drawing: three styled with CSS and a star
+      drawn in -drawRect:, into a canvas;
+    - a selection marker, a dashed yellow outline round the selected figure, which shows on the
+      blue, placed by converting the figure's bounds into the drawing's coordinates.
+
+    A click on a figure selects it; a click on the background clears the selection. A press and
+    drag on the background pans the view; the cursor is the closed hand while it pans. The
+    pointer's location in drawing coordinates goes to the delegate as the pointer moves, through
+    a tracking area for the visible rectangle. It is document content, so its colours do not
+    follow the appearance.
+*/
+@implementation _SegmentedZoomDrawingView : CPView
+{
+    id      _delegate @accessors(property=delegate);
     CPView  _figures;
+    CPView  _selectionMarker;
+    CPView  _selectedFigure;
     CGPoint _panStartLocation;
     CGPoint _panStartOrigin;
 }
@@ -87,41 +174,62 @@ var SegmentedDemosMargin        = 15.0,
     if (self)
     {
         [self setBackgroundColor:[CPColor colorWithCSSDictionary:@{
-            @"background-color": @"rgb(247, 247, 247)",
-            @"background-image": @"linear-gradient(to right, rgb(209, 209, 209) 1px, transparent 1px), linear-gradient(to bottom, rgb(209, 209, 209) 1px, transparent 1px)",
-            @"background-size": @"20px 20px"
+            @"background-color": @"rgb(28, 117, 230)",
+            @"background-image": @"linear-gradient(to right, rgba(255, 255, 255, 0.50) 1px, transparent 1px), " +
+                                 @"linear-gradient(to bottom, rgba(255, 255, 255, 0.50) 1px, transparent 1px), " +
+                                 @"linear-gradient(to right, rgba(255, 255, 255, 0.22) 1px, transparent 1px), " +
+                                 @"linear-gradient(to bottom, rgba(255, 255, 255, 0.22) 1px, transparent 1px)",
+            @"background-size": @"100px 100px, 100px 100px, 20px 20px, 20px 20px"
         }]];
 
         _figures = [[CPView alloc] initWithFrame:CGRectMake(0.0, 0.0, 320.0, 240.0)];
 
-        [self _addFigure:CGRectMake(20.0, 20.0, 80.0, 80.0) style:@{ @"background-color": @"rgb(242, 115, 115)", @"border-radius": @"50%" }];
-        [self _addFigure:CGRectMake(140.0, 40.0, 100.0, 60.0) style:@{ @"background-color": @"rgb(102, 153, 242)" }];
-        [self _addFigure:CGRectMake(260.0, 120.0, 60.0, 100.0) style:@{ @"background-color": @"rgb(115, 204, 128)", @"border-radius": @"50%" }];
-        [self _addFigure:CGRectMake(40.0, 140.0, 140.0, 80.0) style:@{ @"border": @"2px solid rgb(77, 77, 77)", @"box-sizing": @"border-box" }];
+        [self _addFigure:[_SegmentedZoomFigure class] frame:CGRectMake(20.0, 20.0, 80.0, 80.0) style:@{ @"background-color": @"rgb(242, 115, 115)", @"border-radius": @"50%" }];
+        [self _addFigure:[_SegmentedZoomFigure class] frame:CGRectMake(140.0, 40.0, 100.0, 60.0) style:@{ @"background-color": @"rgb(102, 153, 242)" }];
+        [self _addFigure:[_SegmentedZoomFigure class] frame:CGRectMake(260.0, 120.0, 60.0, 100.0) style:@{ @"background-color": @"rgb(115, 204, 128)", @"border-radius": @"50%" }];
+        [self _addFigure:[_SegmentedZoomDrawnFigure class] frame:CGRectMake(60.0, 130.0, 100.0, 100.0) style:nil];
 
         [self addSubview:_figures];
+
+        _selectionMarker = [[_SegmentedZoomSelectionMarker alloc] initWithFrame:CGRectMakeZero()];
+        [_selectionMarker setBackgroundColor:[CPColor colorWithCSSDictionary:@{ @"border": @"2px dashed rgb(255, 214, 10)", @"box-sizing": @"border-box" }]];
+        [_selectionMarker setHidden:YES];
+        [self addSubview:_selectionMarker];
+
         [self _centreFigures];
+
+        [self addTrackingArea:[[CPTrackingArea alloc] initWithRect:CGRectMakeZero()
+                                                          options:CPTrackingMouseMoved | CPTrackingInVisibleRect | CPTrackingActiveInKeyWindow
+                                                            owner:self
+                                                         userInfo:nil]];
     }
 
     return self;
 }
 
-- (void)_addFigure:(CGRect)aFrame style:(CPDictionary)aStyle
+- (void)_addFigure:(Class)aClass frame:(CGRect)aFrame style:(CPDictionary)aStyle
 {
-    var figure = [[CPView alloc] initWithFrame:aFrame];
+    var figure = [[aClass alloc] initWithFrame:aFrame];
 
-    [figure setBackgroundColor:[CPColor colorWithCSSDictionary:aStyle]];
+    if (aStyle)
+        [figure setBackgroundColor:[CPColor colorWithCSSDictionary:aStyle]];
+
     [_figures addSubview:figure];
 }
 
+/*
+    Keeps the group of figures at the centre of the drawing, which is the view's bounds.
+*/
 - (void)_centreFigures
 {
     if (!_figures)
         return;
 
-    var size = [_figures frameSize];
+    var size = [_figures frameSize],
+        bounds = [self bounds];
 
-    [_figures setFrameOrigin:CGPointMake(FLOOR((CGRectGetWidth([self bounds]) - size.width) / 2.0), FLOOR((CGRectGetHeight([self bounds]) - size.height) / 2.0))];
+    [_figures setFrameOrigin:CGPointMake(FLOOR(CGRectGetMidX(bounds) - size.width / 2.0), FLOOR(CGRectGetMidY(bounds) - size.height / 2.0))];
+    [self _placeSelectionMarker];
 }
 
 - (void)setFrameSize:(CGSize)aSize
@@ -131,49 +239,74 @@ var SegmentedDemosMargin        = 15.0,
 }
 
 /*
-    The frame of the group of figures, in the content view's coordinates.
+    The frame of the group of figures, in drawing coordinates.
 */
 - (CGRect)figuresFrame
 {
     return [_figures frame];
 }
 
+/*
+    Selects aFigure, or clears the selection for nil.
+*/
+- (void)selectFigure:(CPView)aFigure
+{
+    _selectedFigure = aFigure;
+    [self _placeSelectionMarker];
+}
+
+- (void)_placeSelectionMarker
+{
+    if (!_selectedFigure)
+    {
+        [_selectionMarker setHidden:YES];
+        return;
+    }
+
+    [_selectionMarker setFrame:CGRectInset([self convertRect:[_selectedFigure bounds] fromView:_selectedFigure], -4.0, -4.0)];
+    [_selectionMarker setHidden:NO];
+}
 
 /*
-    Starts a pan: remembers where the pointer was pressed, in the window, and where the visible
-    area began, in this view.
+    A press on the background clears the selection and starts a pan.
 */
 - (void)mouseDown:(CPEvent)anEvent
 {
+    var clipView = [[self enclosingScrollView] contentView];
+
+    [self selectFigure:nil];
+
     _panStartLocation = [anEvent locationInWindow];
-    _panStartOrigin = CGPointMakeCopy([[self superview] bounds].origin);
+    _panStartOrigin = CGPointMakeCopy([clipView bounds].origin);
 
     [[CPCursor closedHandCursor] set];
 }
 
 /*
-    Moves the visible area against the pointer, so that the content follows it. The pointer moves
-    in window points; at a magnification m, one window point is 1 / m points of this view.
+    Moves the visible area against the pointer, so that the drawing follows it. The clip view is
+    not scaled, so a point of pointer movement is a point of its coordinates.
 */
 - (void)mouseDragged:(CPEvent)anEvent
 {
     var scrollView = [self enclosingScrollView],
         clipView = [scrollView contentView],
-        location = [anEvent locationInWindow],
-        magnification = [scrollView magnification],
-        origin = CGPointMake(_panStartOrigin.x - (location.x - _panStartLocation.x) / magnification,
-                             _panStartOrigin.y - (location.y - _panStartLocation.y) / magnification);
+        location = [anEvent locationInWindow];
 
-    [clipView scrollToPoint:origin];
+    [clipView scrollToPoint:CGPointMake(_panStartOrigin.x - (location.x - _panStartLocation.x), _panStartOrigin.y - (location.y - _panStartLocation.y))];
     [scrollView reflectScrolledClipView:clipView];
 }
 
-/*
-    Ends a pan: the arrow returns.
-*/
 - (void)mouseUp:(CPEvent)anEvent
 {
     [[CPCursor arrowCursor] set];
+}
+
+/*
+    Reports the pointer's location in drawing coordinates.
+*/
+- (void)mouseMoved:(CPEvent)anEvent
+{
+    [_delegate drawingView:self pointerDidMoveTo:[self convertPoint:[anEvent locationInWindow] fromView:nil]];
 }
 
 @end
@@ -194,6 +327,10 @@ var SegmentedDemosMargin        = 15.0,
     CPSegmentedControl  _zoomControl;
     CPMenu              _zoomMenu;
     CPScrollView        _zoomScrollView;
+    CPTextField         _zoomReadout;
+    float               _zoomScale;
+    CGSize              _drawingSize;
+    CGPoint             _pointerLocation;
 }
 
 - (void)loadView
@@ -536,13 +673,17 @@ var SegmentedDemosMargin        = 15.0,
 // --------------------------------------------------------------------------------
 
 /*
-    A zoom control over a scroll view: zoom out, the magnification, and zoom in. The middle
-    segment shows the magnification and has a menu of levels, marked by the menu indicator. As in
-    AppKit, a click on it returns to actual size, centred on the figures, and a press held on it
-    opens the menu. Zoom out
-    and zoom in step through the same levels as the menu. CPScrollView has AppKit's magnification
-    API; this scroll view allows magnification from 25% to 400%, with 100% in the middle of the
-    levels.
+    A zoom control over a drawing: zoom out, the scale, and zoom in. The middle segment shows the
+    scale and has a menu of levels, marked by the menu indicator. As in AppKit, a click on it
+    returns to actual size, centred on the figures, and a press held on it opens the menu. Zoom
+    out and zoom in step through the same levels as the menu, from 25% to 400% with 100% in the
+    middle.
+
+    The drawing is zoomed as a drawing program zooms: -scaleUnitSquareToSize: scales the drawing
+    view's coordinate system, and its frame becomes the drawing's size at the new scale. The scroll
+    view does not magnify. A readout below the view shows the scale, the drawing view's bounds and
+    the pointer in drawing coordinates, so that the model can be compared with what is drawn: at
+    every scale the bounds must stay the drawing's size, and the pointer must match the grid.
 */
 - (CPBox)_makeZoomBoxWithWidth:(float)aWidth
 {
@@ -552,7 +693,7 @@ var SegmentedDemosMargin        = 15.0,
 
     [box setTitle:@"Zoom"];
 
-    y = [self _addCaption:@"Zoom out, magnification, zoom in" toView:content atY:y width:aWidth];
+    y = [self _addCaption:@"Zoom out, scale, zoom in" toView:content atY:y width:aWidth];
 
     _zoomControl = [[CPSegmentedControl alloc] initWithFrame:CGRectMake(SegmentedDemosInnerX, y, 0.0, SegmentedDemosControlHeight)];
     [_zoomControl setSegmentCount:3];
@@ -573,24 +714,64 @@ var SegmentedDemosMargin        = 15.0,
     [content addSubview:_zoomControl];
     y += SegmentedDemosControlHeight + SegmentedDemosRowGap;
 
+    var drawingView = [[_SegmentedZoomDrawingView alloc] initWithFrame:CGRectMake(0.0, 0.0, 400.0, 300.0)];
+
+    [drawingView setDelegate:self];
+    _zoomScale = 1.0;
+    _drawingSize = CGSizeMake(400.0, 300.0);
+    _pointerLocation = nil;
+
+    /*
+        A white frame, three points wide, just outside the drawing, so that the drawing reads as a
+        sheet anchored in the box. It is a custom box behind the scroll view, the canonical way to
+        draw a border of a chosen width and colour; a scroll view's line border is always one
+        point, and a heavy black line would overpower the blueprint. A shadow without an offset
+        lifts the sheet off the box. It is strong enough to see at a glance, because the demo
+        also shows CPView's shadow (canonical AppKit's shadow property): a shadow too faint to
+        notice would neither demonstrate nor test it.
+    */
+    var frame = [[CPBox alloc] initWithFrame:CGRectMake(SegmentedDemosInnerX - 3.0, y - 3.0, aWidth - 2.0 * SegmentedDemosInnerX + 6.0, SegmentedDemosZoomHeight + 6.0)];
+
+    [frame setBoxType:CPBoxCustom];
+    [frame setBorderType:CPLineBorder];
+    [frame setBorderWidth:3.0];
+    [frame setBorderColor:[CPColor whiteColor]];
+    [frame setFillColor:[CPColor clearColor]];
+    [frame setTitlePosition:CPNoTitle];
+    [frame setShadow:[CPShadow shadowWithOffset:CGSizeMakeZero() blurRadius:24.0 color:[CPColor colorWithWhite:0.0 alpha:0.9]]];
+    [frame setAutoresizingMask:CPViewWidthSizable];
+    [content addSubview:frame];
+
     _zoomScrollView = [[CPScrollView alloc] initWithFrame:CGRectMake(SegmentedDemosInnerX, y, aWidth - 2.0 * SegmentedDemosInnerX, SegmentedDemosZoomHeight)];
-    [_zoomScrollView setBorderType:CPBezelBorder];
+    [_zoomScrollView setBorderType:CPNoBorder];
     [_zoomScrollView setAutohidesScrollers:YES];
-    [_zoomScrollView setAllowsMagnification:YES];
-    [_zoomScrollView setMinMagnification:SegmentedDemosZoomLevels[0]];
-    [_zoomScrollView setMaxMagnification:SegmentedDemosZoomLevels[SegmentedDemosZoomLevels.length - 1]];
     [_zoomScrollView setAutoresizingMask:CPViewWidthSizable];
-    [_zoomScrollView setDocumentView:[[_SegmentedZoomContentView alloc] initWithFrame:CGRectMake(0.0, 0.0, 400.0, 300.0)]];
+    [_zoomScrollView setDocumentView:drawingView];
     [_zoomScrollView setPostsFrameChangedNotifications:YES];
     [[CPNotificationCenter defaultCenter] addObserver:self selector:@selector(zoomScrollViewFrameDidChange:) name:CPViewFrameDidChangeNotification object:_zoomScrollView];
-    [self _sizeZoomCanvas];
     [content addSubview:_zoomScrollView];
-    y += SegmentedDemosZoomHeight + SegmentedDemosRowGap;
+    y += SegmentedDemosZoomHeight + 7.0;
 
-    y = [self _addNote:@"Press and drag anywhere in the view to pan it. Click the magnification to return to 100%; hold it to choose a level or Zoom to Fit."
+    _zoomReadout = [CPTextField labelWithTitle:@""];
+    [_zoomReadout setFont:[CPFont systemFontOfSize:11.0]];
+    [_zoomReadout setFrame:CGRectMake(SegmentedDemosInnerX, y, aWidth - 2.0 * SegmentedDemosInnerX, SegmentedDemosCaptionHeight)];
+    [_zoomReadout setAutoresizingMask:CPViewWidthSizable];
+    [content addSubview:_zoomReadout];
+    y += SegmentedDemosCaptionHeight + SegmentedDemosRowGap;
+
+    [self _sizeDrawing];
+    [self _setZoomScale:1.0 centredAt:[self _figuresCentre]];
+
+    y = [self _addNote:@"Drag the background to pan; click a figure to select it. Click the scale for 100%, or hold it for a level or Zoom to Fit.\n\n" +
+                        @"The drawing zooms with scaleUnitSquareToSize:, and the star is drawn with CGContext in drawRect:, as in a drawing program. At every scale:\n" +
+                        @"• the star stays whole and in place;\n" +
+                        @"• the selection outlines the figure clicked;\n" +
+                        @"• the pointer matches the 20-point grid;\n" +
+                        @"• the bounds stay the drawing's size."
                 toView:content
                    atY:y
-                 width:aWidth];
+                 width:aWidth
+                height:140.0];
 
     [box setFrameSize:CGSizeMake(aWidth, y + 25.0)];
 
@@ -598,13 +779,13 @@ var SegmentedDemosMargin        = 15.0,
 }
 
 /*
-    The menu of the magnification segment: Zoom to Fit, then a level for each step, so that the
-    levels form one scale with 100% in the middle. Each level's tag is its percentage, and the
-    current level has a checkmark.
+    The menu of the scale segment: Zoom to Fit, then a level for each step, so that the levels
+    form one scale with 100% in the middle. Each level's tag is its percentage, and the current
+    level has a checkmark.
 */
 - (CPMenu)_makeZoomMenu
 {
-    var menu = [[CPMenu alloc] initWithTitle:@"Magnification"];
+    var menu = [[CPMenu alloc] initWithTitle:@"Scale"];
 
     [[menu addItemWithTitle:@"Zoom to Fit" action:@selector(zoomToFit:) keyEquivalent:@""] setTarget:self];
     [menu addItem:[CPMenuItem separatorItem]];
@@ -624,99 +805,131 @@ var SegmentedDemosMargin        = 15.0,
 
 /*
     The zoom control's action. The control is momentary, so the selected segment is the one
-    clicked: zoom out, actual size, or zoom in.
+    clicked: zoom out, actual size, or zoom in. Zooming out and in keeps the centre of the visible
+    area; actual size centres the figures.
 */
 - (void)zoom:(id)sender
 {
-    var magnification = [_zoomScrollView magnification];
-
     switch ([sender selectedSegment])
     {
         case 0:
-            var lower = SegmentedDemosZoomLevels.filter(function(aLevel) { return aLevel < magnification - 0.001; });
-            [self _setMagnification:lower.length ? lower[lower.length - 1] : SegmentedDemosZoomLevels[0]];
+            var lower = SegmentedDemosZoomLevels.filter(function(aLevel) { return aLevel < _zoomScale - 0.001; });
+            [self _setZoomScale:lower.length ? lower[lower.length - 1] : SegmentedDemosZoomLevels[0] centredAt:nil];
             break;
 
         case 1:
-            [self _centreOnFiguresAtMagnification:1.0];
+            [self _setZoomScale:1.0 centredAt:[self _figuresCentre]];
             break;
 
         case 2:
-            var higher = SegmentedDemosZoomLevels.filter(function(aLevel) { return aLevel > magnification + 0.001; });
-            [self _setMagnification:higher.length ? higher[0] : SegmentedDemosZoomLevels[SegmentedDemosZoomLevels.length - 1]];
+            var higher = SegmentedDemosZoomLevels.filter(function(aLevel) { return aLevel > _zoomScale + 0.001; });
+            [self _setZoomScale:higher.length ? higher[0] : SegmentedDemosZoomLevels[SegmentedDemosZoomLevels.length - 1] centredAt:nil];
             break;
     }
 }
 
 /*
-    A level from the magnification menu.
+    A level from the scale menu, keeping the centre of the visible area.
 */
 - (void)chooseZoomLevel:(id)sender
 {
-    [self _setMagnification:[sender tag] / 100.0];
+    [self _setZoomScale:[sender tag] / 100.0 centredAt:nil];
 }
 
 /*
-    Sizes the canvas to fill the scroll view at the smallest magnification, and never below 400
-    by 300 points. The scroll view's whole frame stands in for the visible area, which is smaller
-    by its border and any scrollers, so the canvas always reaches the far edges.
-*/
-- (void)_sizeZoomCanvas
-{
-    var size = [_zoomScrollView frameSize],
-        minMagnification = [_zoomScrollView minMagnification];
-
-    [[_zoomScrollView documentView] setFrameSize:CGSizeMake(Math.ceil(MAX(400.0, size.width / minMagnification)), Math.ceil(MAX(300.0, size.height / minMagnification)))];
-    [self _centreOnFiguresAtMagnification:[_zoomScrollView magnification]];
-}
-
-/*
-    Sets the magnification and brings the figures to the centre of the visible area.
-*/
-- (void)_centreOnFiguresAtMagnification:(float)aMagnification
-{
-    var figures = [[_zoomScrollView documentView] figuresFrame];
-
-    [_zoomScrollView setMagnification:aMagnification centeredAtPoint:CGPointMake(CGRectGetMidX(figures), CGRectGetMidY(figures))];
-    [self _showMagnification];
-}
-
-/*
-    The scroll view widens with the window, so the canvas grows with it, and the figures come back
-    to the centre.
-*/
-- (void)zoomScrollViewFrameDidChange:(CPNotification)aNotification
-{
-    [self _sizeZoomCanvas];
-}
-
-/*
-    Zoom to Fit: the largest magnification at which all the figures are visible, with a margin,
-    centred on them.
+    Zoom to Fit: the largest scale at which all the figures are visible, with a margin, centred
+    on them.
 */
 - (void)zoomToFit:(id)sender
 {
     var visibleSize = [[_zoomScrollView contentView] frameSize],
         figures = CGRectInset([[_zoomScrollView documentView] figuresFrame], -20.0, -20.0);
 
-    [self _centreOnFiguresAtMagnification:MIN(visibleSize.width / CGRectGetWidth(figures), visibleSize.height / CGRectGetHeight(figures))];
+    [self _setZoomScale:MIN(visibleSize.width / CGRectGetWidth(figures), visibleSize.height / CGRectGetHeight(figures)) centredAt:[self _figuresCentre]];
 }
 
 /*
-    Sets the magnification of the scroll view, keeping the centre of the visible area in place,
-    as canonical AppKit does. The magnification then shows on the magnification segment, and the
-    menu's checkmark moves to its level; a magnification between levels, as Zoom to Fit gives,
-    has none.
+    The centre of the figures, in drawing coordinates.
 */
-- (void)_setMagnification:(float)aMagnification
+- (CGPoint)_figuresCentre
 {
-    [_zoomScrollView setMagnification:aMagnification];
-    [self _showMagnification];
+    var figures = [[_zoomScrollView documentView] figuresFrame];
+
+    return CGPointMake(CGRectGetMidX(figures), CGRectGetMidY(figures));
 }
 
-- (void)_showMagnification
+/*
+    Sets the drawing's size: large enough that, at the smallest scale, it still fills the scroll
+    view, so that the drawing never ends short of the view; never below 400 by 300 points. The
+    drawing view's frame is that size at the current scale.
+*/
+- (void)_sizeDrawing
 {
-    var percentage = Math.round([_zoomScrollView magnification] * 100.0),
+    var size = [_zoomScrollView frameSize],
+        smallest = SegmentedDemosZoomLevels[0];
+
+    _drawingSize = CGSizeMake(Math.ceil(MAX(400.0, size.width / smallest)), Math.ceil(MAX(300.0, size.height / smallest)));
+
+    [[_zoomScrollView documentView] setFrameSize:CGSizeMake(_drawingSize.width * _zoomScale, _drawingSize.height * _zoomScale)];
+}
+
+/*
+    The scroll view widens with the window: the drawing grows with it, and the figures come back
+    to the centre.
+*/
+- (void)zoomScrollViewFrameDidChange:(CPNotification)aNotification
+{
+    [self _sizeDrawing];
+    [self _setZoomScale:_zoomScale centredAt:[self _figuresCentre]];
+}
+
+/*
+    Zooms the drawing to aScale, limited to the levels' range, and brings aPoint, in drawing
+    coordinates, to the centre of the visible area; for nil, the point at the centre stays there.
+
+    The drawing view's coordinate system is scaled by the ratio of the new scale to the old with
+    -scaleUnitSquareToSize:, and its frame becomes the drawing's size at the new scale. Canonical
+    AppKit does not redisplay after -scaleUnitSquareToSize:, so the view is marked for display.
+*/
+- (void)_setZoomScale:(float)aScale centredAt:(CGPoint)aPoint
+{
+    var scale = MIN(MAX(aScale, SegmentedDemosZoomLevels[0]), SegmentedDemosZoomLevels[SegmentedDemosZoomLevels.length - 1]),
+        clipView = [_zoomScrollView contentView],
+        drawingView = [_zoomScrollView documentView];
+
+    if (!aPoint)
+    {
+        var visible = [clipView bounds];
+
+        aPoint = [drawingView convertPoint:CGPointMake(CGRectGetMidX(visible), CGRectGetMidY(visible)) fromView:clipView];
+    }
+
+    if (scale !== _zoomScale)
+    {
+        var factor = scale / _zoomScale;
+
+        [drawingView scaleUnitSquareToSize:CGSizeMake(factor, factor)];
+        _zoomScale = scale;
+        [drawingView setFrameSize:CGSizeMake(_drawingSize.width * scale, _drawingSize.height * scale)];
+        [drawingView setNeedsDisplay:YES];
+    }
+
+    var centre = [drawingView convertPoint:aPoint toView:clipView],
+        visibleSize = [clipView bounds].size;
+
+    [clipView scrollToPoint:CGPointMake(centre.x - visibleSize.width / 2.0, centre.y - visibleSize.height / 2.0)];
+    [_zoomScrollView reflectScrolledClipView:clipView];
+
+    [self _showZoomScale];
+}
+
+/*
+    Shows the scale on the scale segment, moves the menu's checkmark to its level (a scale between
+    levels, as Zoom to Fit gives, has none), and updates the readout.
+*/
+- (void)_showZoomScale
+{
+    var percentage = Math.round(_zoomScale * 100.0),
         items = [_zoomMenu itemArray];
 
     [_zoomControl setLabel:percentage + @"%" forSegment:1];
@@ -724,6 +937,32 @@ var SegmentedDemosMargin        = 15.0,
     for (var i = 0; i < items.length; i++)
         if ([items[i] action] === @selector(chooseZoomLevel:))
             [items[i] setState:[items[i] tag] === percentage ? CPOnState : CPOffState];
+
+    [self _updateZoomReadout];
+}
+
+/*
+    The drawing view reports the pointer in drawing coordinates.
+*/
+- (void)drawingView:(CPView)aView pointerDidMoveTo:(CGPoint)aPoint
+{
+    _pointerLocation = aPoint;
+    [self _updateZoomReadout];
+}
+
+/*
+    The readout: the scale, the drawing view's bounds, which must stay the drawing's size at every
+    scale, and the pointer in drawing coordinates.
+*/
+- (void)_updateZoomReadout
+{
+    var bounds = [[_zoomScrollView documentView] bounds],
+        text = @"Scale " + Math.round(_zoomScale * 100.0) + @"%   Bounds " + Math.round(CGRectGetWidth(bounds)) + @" × " + Math.round(CGRectGetHeight(bounds));
+
+    if (_pointerLocation)
+        text += @"   Pointer " + Math.round(_pointerLocation.x) + @", " + Math.round(_pointerLocation.y);
+
+    [_zoomReadout setStringValue:text];
 }
 
 // --------------------------------------------------------------------------------
@@ -748,16 +987,26 @@ var SegmentedDemosMargin        = 15.0,
 */
 - (float)_addNote:(CPString)aNote toView:(CPView)aView atY:(float)y width:(float)aWidth
 {
+    return [self _addNote:aNote toView:aView atY:y width:aWidth height:SegmentedDemosNoteHeight];
+}
+
+/*
+    A wrapping note aHeight points high, for a demo that needs more than the usual few lines. The
+    text starts at the top, so that a note follows what is above it without a gap.
+*/
+- (float)_addNote:(CPString)aNote toView:(CPView)aView atY:(float)y width:(float)aWidth height:(float)aHeight
+{
     var note = [CPTextField labelWithTitle:aNote];
 
     [note setFont:[CPFont systemFontOfSize:11.0]];
     [note setTextColor:[CPColor secondaryLabelColor]];
     [note setLineBreakMode:CPLineBreakByWordWrapping];
-    [note setFrame:CGRectMake(SegmentedDemosInnerX, y, aWidth - 2.0 * SegmentedDemosInnerX, SegmentedDemosNoteHeight)];
+    [note setVerticalAlignment:CPTopVerticalTextAlignment];
+    [note setFrame:CGRectMake(SegmentedDemosInnerX, y, aWidth - 2.0 * SegmentedDemosInnerX, aHeight)];
     [note setAutoresizingMask:CPViewWidthSizable];
     [aView addSubview:note];
 
-    return y + SegmentedDemosNoteHeight;
+    return y + aHeight;
 }
 
 @end
