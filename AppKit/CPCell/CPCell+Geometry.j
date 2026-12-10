@@ -67,7 +67,7 @@ var CPCellBorderInset = 1.0,
         case CPTextCellType:
             var titleRect = [self titleRectForBounds:aRect],
                 width = ([self wraps] && ![self usesSingleLineMode]) ? CGRectGetWidth(titleRect) : 0.0,
-                textSize = [CPPlatformString sizeOfString:[self stringValue] withFont:[self font] forWidth:width];
+                textSize = [CPPlatformString sizeOfString:[self _titleString] withFont:[self font] forWidth:width];
 
             return CGSizeMake(textSize.width + CGRectGetWidth(aRect) - CGRectGetWidth(titleRect),
                               textSize.height + CGRectGetHeight(aRect) - CGRectGetHeight(titleRect));

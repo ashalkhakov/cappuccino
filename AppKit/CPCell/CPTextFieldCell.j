@@ -1,0 +1,418 @@
+/*
+ *  CPTextFieldCell.j
+ *  AppKit
+ *
+ *  Created by David Richardson on 2026-12-10.
+ *  Copyright David Richardson 2026.
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+ */
+
+@import "CPActionCell.j"
+@import "CPColor.j"
+
+@class CPAttributedString
+
+@global CPTextFieldSquareBezel
+
+/*!
+    @ingroup appkit
+    @class CPTextFieldCell
+
+    A cell that shows text, as canonical AppKit's NSTextFieldCell does: it
+    adds to CPActionCell a text colour, a background colour that it draws
+    when asked, a bezel style and a placeholder, which it shows in place of
+    an empty value.
+*/
+/*
+    2026-12-10: The defaults follow canonical AppKit (macOS 27.3, by probe):
+    -init makes a text cell whose value is "Field"; the text colour is
+    controlTextColor and the background colour textBackgroundColor, which is
+    not drawn; the bezel style is square; there is no placeholder and no
+    list of input source locales. Setting the placeholder string clears the
+    attributed placeholder and the other way round. The cell measures the
+    placeholder while its value is empty. It is never opaque, whatever its
+    background. It sets up its field editor with its own text colour, also
+    when disabled, and without a background, because the cell draws its own.
+
+    CPTextField does not use this cell; it keeps its own drawing until it
+    moves to a cell.
+*/
+@implementation CPTextFieldCell : CPActionCell
+{
+    CPColor                 _backgroundColor;
+    BOOL                    _drawsBackground;
+    CPColor                 _textColor;
+    CPTextFieldBezelStyle   _bezelStyle;
+    CPString                _placeholderString;
+    CPAttributedString      _placeholderAttributedString;
+    CPArray                 _allowedInputSourceLocales;
+    BOOL                    _wantsNotificationForMarkedText;
+}
+
+/*
+    Sets the values that each initializer shares.
+*/
+- (void)_initCellDefaults
+{
+    [super _initCellDefaults];
+
+    _backgroundColor = [CPColor textBackgroundColor];
+    _drawsBackground = NO;
+    _textColor = [CPColor controlTextColor];
+    _bezelStyle = CPTextFieldSquareBezel;
+    _placeholderString = nil;
+    _placeholderAttributedString = nil;
+    _allowedInputSourceLocales = nil;
+    _wantsNotificationForMarkedText = NO;
+}
+
+/*!
+    Initializes a text cell whose value is "Field", as canonical AppKit's
+    NSTextFieldCell does.
+*/
+- (id)init
+{
+    return [self initTextCell:@"Field"];
+}
+
+/*!
+    Initializes a text cell. A text field cell is always a text cell:
+    canonical AppKit makes -initImageCell: unavailable for it, so this
+    initializer ignores anImage and makes the same cell as -init.
+    @param anImage ignored
+*/
+- (id)initImageCell:(CPImage)anImage
+{
+    return [self initTextCell:@"Field"];
+}
+
+// MARK: - Colours
+
+/*!
+    Returns the colour of the background, which the cell draws when
+    -drawsBackground is YES.
+*/
+- (CPColor)backgroundColor
+{
+    return _backgroundColor;
+}
+
+- (void)setBackgroundColor:(CPColor)aColor
+{
+    _backgroundColor = aColor;
+    [self _updateControlView];
+}
+
+/*!
+    Returns YES if the cell draws its background colour behind its text.
+*/
+- (BOOL)drawsBackground
+{
+    return _drawsBackground;
+}
+
+- (void)setDrawsBackground:(BOOL)shouldDrawBackground
+{
+    _drawsBackground = !!shouldDrawBackground;
+    [self _updateControlView];
+}
+
+/*!
+    Returns the colour of the text.
+*/
+- (CPColor)textColor
+{
+    return _textColor;
+}
+
+- (void)setTextColor:(CPColor)aColor
+{
+    _textColor = aColor;
+    [self _updateControlView];
+}
+
+/*!
+    Returns NO: canonical AppKit's text field cell reports itself never
+    opaque, whatever its background.
+*/
+- (BOOL)isOpaque
+{
+    return NO;
+}
+
+// MARK: - Bezel style
+
+/*!
+    Returns the bezel style: square or rounded. The style shows only when
+    the cell is bezeled; setting it does not make the cell bezeled.
+*/
+- (CPTextFieldBezelStyle)bezelStyle
+{
+    return _bezelStyle;
+}
+
+- (void)setBezelStyle:(CPTextFieldBezelStyle)aStyle
+{
+    _bezelStyle = aStyle;
+    [self _updateControlView];
+}
+
+// MARK: - Placeholder
+
+/*!
+    Returns the placeholder: the text shown, in the placeholder colour,
+    while the value is empty.
+*/
+- (CPString)placeholderString
+{
+    return _placeholderString;
+}
+
+/*!
+    Sets the placeholder, and clears the attributed placeholder.
+*/
+- (void)setPlaceholderString:(CPString)aString
+{
+    _placeholderString = aString;
+    _placeholderAttributedString = nil;
+    [self _updateControlView];
+}
+
+/*!
+    Returns the attributed placeholder.
+*/
+- (CPAttributedString)placeholderAttributedString
+{
+    return _placeholderAttributedString;
+}
+
+/*!
+    Sets the attributed placeholder, and clears the plain one.
+
+    2026-12-10: The cell draws text as plain text in its own font, so it
+    shows the characters of an attributed placeholder in the placeholder
+    colour, without their attributes.
+*/
+- (void)setPlaceholderAttributedString:(CPAttributedString)anAttributedString
+{
+    _placeholderAttributedString = anAttributedString;
+    _placeholderString = nil;
+    [self _updateControlView];
+}
+
+/*
+    Returns the placeholder text that the cell would show, or nil.
+*/
+- (CPString)_placeholderText
+{
+    if (_placeholderString)
+        return _placeholderString;
+
+    return _placeholderAttributedString ? [_placeholderAttributedString string] : nil;
+}
+
+/*
+    Returns YES while the cell shows its placeholder: its value is empty and
+    it has one.
+*/
+- (BOOL)_showsPlaceholder
+{
+    var placeholder = [self _placeholderText];
+
+    return !!placeholder && placeholder.length > 0 && ![self stringValue];
+}
+
+/*
+    The title is the placeholder while the value is empty, so that the cell
+    draws and measures it.
+*/
+- (CPString)_titleString
+{
+    return [self _showsPlaceholder] ? [self _placeholderText] : [super _titleString];
+}
+
+/*
+    The colour of the text in aView.
+
+    2026-12-10: The placeholder is drawn in placeholderTextColor. Otherwise
+    the cell's own text colour applies while the cell is enabled, unless it
+    is the default control text colour, in which case the theme's
+    "text-color" and CPCell's documented defaults apply as for any cell. A
+    disabled cell draws its text in the disabled colour, as Apple documents
+    for NSCell.
+*/
+- (CPColor)_textColorInView:(CPView)aView
+{
+    if ([self _showsPlaceholder])
+        return [CPColor placeholderTextColor];
+
+    if (_textColor && _textColor !== [CPColor controlTextColor] && [self isEnabled])
+        return _textColor;
+
+    return [super _textColorInView:aView];
+}
+
+// MARK: - Input
+
+/*!
+    Sets whether the cell's field editor reports marked text, as an input
+    method composes it.
+
+    2026-12-10: Stored for compatibility. The browser composes marked text
+    in the field editor's own element and reports it through its
+    composition events, so the setting changes nothing in Cappuccino.
+*/
+- (void)setWantsNotificationForMarkedText:(BOOL)flag
+{
+    _wantsNotificationForMarkedText = !!flag;
+}
+
+/*!
+    Returns the locale identifiers of the keyboard input sources allowed
+    while the cell has the keyboard focus, or nil for all.
+
+    2026-12-10: Stored for compatibility. A web page cannot choose the
+    user's input source, so the list does not restrict input.
+*/
+- (CPArray)allowedInputSourceLocales
+{
+    return _allowedInputSourceLocales;
+}
+
+- (void)setAllowedInputSourceLocales:(CPArray)someLocales
+{
+    _allowedInputSourceLocales = someLocales ? [someLocales copy] : nil;
+}
+
+// MARK: - Editing
+
+/*!
+    Sets up the field editor from the cell, as CPCell does, then gives it
+    the cell's text colour and no background of its own.
+    @param textObject the field editor
+    @return textObject
+*/
+- (CPText)setUpFieldEditorAttributes:(CPText)textObject
+{
+    textObject = [super setUpFieldEditorAttributes:textObject];
+
+    if (!textObject)
+        return textObject;
+
+    if (_textColor && [textObject respondsToSelector:@selector(setTextColor:)])
+        [textObject setTextColor:_textColor];
+
+    if ([textObject respondsToSelector:@selector(setDrawsBackground:)])
+        [textObject setDrawsBackground:NO];
+
+    return textObject;
+}
+
+// MARK: - Drawing
+
+/*
+    Draws the background, when the cell draws one, and then the border or
+    bezel. The background fills the frame, or the area inside the bezel or
+    border.
+
+    2026-12-10: The background element is asked for before the border's, so
+    that on a first drawing it is created first and lies beneath the border
+    and the text.
+*/
+- (void)_drawBorderWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    var element = [aView _cellDrawingElement:@"background" forCell:self tagName:@"div"];
+
+    if (_drawsBackground && _backgroundColor)
+    {
+        var frame = ([self isBezeled] || [self isBordered]) ? [self drawingRectForBounds:aFrame] : aFrame;
+
+        _CPCellRestoreCSSColor(element);
+        _CPCellSetElementFrame(element, frame);
+
+        if ([_backgroundColor isCSSBased])
+        {
+            element.style.background = "";
+            element.style.border = "";
+            _CPCellApplyCSSColor(element, _backgroundColor, aView);
+        }
+        else
+            _CPCellApplyPlainColor(element, _backgroundColor, YES); /* fills, as a bezel does */
+    }
+    else
+        _CPCellHideElement(element);
+
+    [super _drawBorderWithFrame:aFrame inView:aView];
+}
+
+@end
+
+var CPTextFieldCellBackgroundColorKey           = @"CPTextFieldCellBackgroundColorKey",
+    CPTextFieldCellDrawsBackgroundKey           = @"CPTextFieldCellDrawsBackgroundKey",
+    CPTextFieldCellTextColorKey                 = @"CPTextFieldCellTextColorKey",
+    CPTextFieldCellBezelStyleKey                = @"CPTextFieldCellBezelStyleKey",
+    CPTextFieldCellPlaceholderStringKey         = @"CPTextFieldCellPlaceholderStringKey",
+    CPTextFieldCellPlaceholderAttributedKey     = @"CPTextFieldCellPlaceholderAttributedStringKey",
+    CPTextFieldCellInputSourceLocalesKey        = @"CPTextFieldCellAllowedInputSourceLocalesKey";
+
+@implementation CPTextFieldCell (CPCoding)
+
+- (id)initWithCoder:(CPCoder)aCoder
+{
+    self = [super initWithCoder:aCoder];
+
+    if (self)
+    {
+        if ([aCoder containsValueForKey:CPTextFieldCellBackgroundColorKey])
+            _backgroundColor = [aCoder decodeObjectForKey:CPTextFieldCellBackgroundColorKey];
+
+        if ([aCoder containsValueForKey:CPTextFieldCellTextColorKey])
+            _textColor = [aCoder decodeObjectForKey:CPTextFieldCellTextColorKey];
+
+        _drawsBackground = [aCoder decodeBoolForKey:CPTextFieldCellDrawsBackgroundKey];
+        _bezelStyle = [aCoder decodeIntForKey:CPTextFieldCellBezelStyleKey];
+        _placeholderString = [aCoder decodeObjectForKey:CPTextFieldCellPlaceholderStringKey];
+        _placeholderAttributedString = [aCoder decodeObjectForKey:CPTextFieldCellPlaceholderAttributedKey];
+        _allowedInputSourceLocales = [aCoder decodeObjectForKey:CPTextFieldCellInputSourceLocalesKey];
+    }
+
+    return self;
+}
+
+- (void)encodeWithCoder:(CPCoder)aCoder
+{
+    [super encodeWithCoder:aCoder];
+
+    if (_backgroundColor)
+        [aCoder encodeObject:_backgroundColor forKey:CPTextFieldCellBackgroundColorKey];
+
+    if (_textColor)
+        [aCoder encodeObject:_textColor forKey:CPTextFieldCellTextColorKey];
+
+    [aCoder encodeBool:_drawsBackground forKey:CPTextFieldCellDrawsBackgroundKey];
+    [aCoder encodeInt:_bezelStyle forKey:CPTextFieldCellBezelStyleKey];
+
+    if (_placeholderString)
+        [aCoder encodeObject:_placeholderString forKey:CPTextFieldCellPlaceholderStringKey];
+
+    if (_placeholderAttributedString)
+        [aCoder encodeObject:_placeholderAttributedString forKey:CPTextFieldCellPlaceholderAttributedKey];
+
+    if (_allowedInputSourceLocales)
+        [aCoder encodeObject:_allowedInputSourceLocales forKey:CPTextFieldCellInputSourceLocalesKey];
+}
+
+@end

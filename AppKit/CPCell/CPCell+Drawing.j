@@ -654,7 +654,20 @@ function _CPCellCSSTextAlign(anAlignment)
 }
 
 /*
-    Draws the string value of a text cell in aFrame.
+    Returns the string that a text cell draws and measures as its title.
+    CPCell returns its string value.
+
+    2026-12-10: A subclass can show another string in its place, as
+    CPTextFieldCell shows its placeholder while the cell is empty; drawing
+    and measuring then agree.
+*/
+- (CPString)_titleString
+{
+    return [self stringValue];
+}
+
+/*
+    Draws the title string of a text cell in aFrame.
 */
 - (void)_drawTitleWithFrame:(CGRect)aFrame inView:(CPView)aView
 {
@@ -666,7 +679,7 @@ function _CPCellCSSTextAlign(anAlignment)
     var font = [self font],
         mode = [self lineBreakMode],
         isSingleLine = [self usesSingleLineMode],
-        string = [self stringValue],
+        string = [self _titleString],
         lineHeight = [font defaultLineHeightForFont] || 0.0,
         lineCount = lineHeight > 0.0 ? Math.max(1, Math.floor(CGRectGetHeight(aFrame) / lineHeight)) : 0;
 
