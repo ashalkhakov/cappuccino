@@ -26,8 +26,8 @@
 /*
     The Segmented tab shows CPSegmentedControl in two panes, chosen by a segmented control at the
     top of the tab. Basics holds samples of each use on the left and an inspector over one live
-    control on the right. Demos holds uses that wait for the cell-based CPSegmentedControl
-    (SegmentedDemosViewController.j).
+    control on the right. Demos holds fuller uses that the cell-based CPSegmentedControl makes
+    possible, a zoom control and an audio transport bar (SegmentedDemosViewController.j).
 
     The pane switcher is itself one of the most common uses of a segmented control: a select-one
     control that chooses the pane of a tab view without tabs.
