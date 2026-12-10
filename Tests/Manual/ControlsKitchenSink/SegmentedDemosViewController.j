@@ -24,15 +24,23 @@
  */
 
 /*
-    The Demos pane of the Segmented tab: two uses of a segmented control that the earlier
-    CPSegmentedControl could not support, an audio transport bar and a zoom control. They are the
-    test bed for the cell-based CPSegmentedControl: each demo is enabled and wired to its action
-    once the control provides the API it needs, and until then it is in place, disabled, with a
-    note that names that API.
+    The Demos pane of the Segmented tab: uses of a segmented control that developers may not have
+    thought of, each a complete small interface. They are also the test bed for the cell-based
+    CPSegmentedControl: a demo is enabled once the control provides the API it needs, and until
+    then it is in place, disabled, with a note that names that API.
 
-    The zoom control works: its magnification segment has a menu. The transport bar waits for
-    tool tips on its segments. Neither demo uses API that does not exist yet, so nothing here
+    - Navigation: Back and Forward, where a click steps once and a held press shows the history.
+    - View Options: a view switcher whose segments each offer that view's sort order on a held
+      press, without switching views.
+    - Zoom: zoom out, the magnification and zoom in, where a click on the magnification returns
+      to 100% and a held press offers every level.
+    - Audio Transport: waits for tool tips on its segments.
+
+    The first three show one pattern from three sides: a segment that acts on a click and offers
+    choices on a held press. None of the demos uses API that does not exist yet, so nothing here
     raises an exception or silently does nothing.
+
+    The pane has two columns, each a stack of demos.
 */
 
 @import <Foundation/Foundation.j>
@@ -46,94 +54,142 @@ var SegmentedDemosMargin        = 15.0,
     SegmentedDemosCaptionHeight = 16.0,
     SegmentedDemosRowGap        = 10.0,
     SegmentedDemosNoteHeight    = 64.0,
-    SegmentedDemosZoomHeight    = 150.0,
+    SegmentedDemosZoomHeight    = 110.0,
+    SegmentedDemosPlaces        = [@"Home", @"Music", @"Photos"],
+    SegmentedDemosViews         = [@"List", @"Icons", @"Grid"],
+    SegmentedDemosSortOrders    = [@"Name", @"Date Modified", @"Size"],
     SegmentedDemosZoomLevels    = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 4.0];
 
 /*
-    The content of the zoom demo: a canvas drawn in its own coordinates, built to show faults in
-    drawing at a magnification below 1.0, where the clip view's bounds are larger than its frame.
-    The demo sizes the canvas so that it fills the visible area even at the smallest
-    magnification, so that a canvas that ends short of the view is never mistaken for a fault.
-    Every mark is in the canvas's coordinates:
-    - a red hairline border round the whole canvas, which must stay whole at every magnification;
-    - both diagonals, which must run unbroken into the four corners;
-    - a grid every 10 points, darker every 50, labelled with its coordinates along the top and
-      the left, so that a shift or a wrong scale can be read off the labels;
-    - a circle and a square of the same size at the centre, which must stay round and square.
-    A missing edge, a blank or stale band, or a label that does not match its line marks a fault.
-    It is document content, so its colours do not follow the appearance.
+    The content of the zoom demo: figures on a grid, all of them views styled with CSS, so that
+    nothing is drawn into a canvas. The grid is the CSS background of the content view, and each
+    figure is a view with a CSS colour: a fill, a border, rounded corners. The figures sit in a
+    group that stays at the centre of the content view however large it grows; the demo sizes the
+    content view to fill the visible area even at the smallest magnification. It is document
+    content, so its colours do not follow the appearance.
+
+    A press and drag anywhere on the content pans the view, as in a drawing or image
+    application: the content follows the pointer at any magnification. The cursor changes only
+    with the press: the closed hand while the content is held, the arrow again on the release.
+    A press on a figure pans too, because the figures pass their pointer events up to this view.
 */
 @implementation _SegmentedZoomContentView : CPView
-
-- (void)drawRect:(CGRect)aRect
 {
-    var context = [[CPGraphicsContext currentContext] graphicsPort],
-        bounds = [self bounds],
-        width = CGRectGetWidth(bounds),
-        height = CGRectGetHeight(bounds);
+    CPView  _figures;
+    CGPoint _panStartLocation;
+    CGPoint _panStartOrigin;
+}
 
-    CGContextSetFillColor(context, [CPColor colorWithWhite:0.98 alpha:1.0]);
-    CGContextFillRect(context, bounds);
+- (id)initWithFrame:(CGRect)aFrame
+{
+    self = [super initWithFrame:aFrame];
 
-    [self _strokeGridInContext:context width:width height:height step:10.0 color:[CPColor colorWithWhite:0.90 alpha:1.0]];
-    [self _strokeGridInContext:context width:width height:height step:50.0 color:[CPColor colorWithWhite:0.70 alpha:1.0]];
+    if (self)
+    {
+        [self setBackgroundColor:[CPColor colorWithCSSDictionary:@{
+            @"background-color": @"rgb(247, 247, 247)",
+            @"background-image": @"linear-gradient(to right, rgb(209, 209, 209) 1px, transparent 1px), linear-gradient(to bottom, rgb(209, 209, 209) 1px, transparent 1px)",
+            @"background-size": @"20px 20px"
+        }]];
 
-    CGContextSelectFont(context, [CPFont systemFontOfSize:9.0]);
-    CGContextSetFillColor(context, [CPColor colorWithWhite:0.35 alpha:1.0]);
+        _figures = [[CPView alloc] initWithFrame:CGRectMake(0.0, 0.0, 320.0, 240.0)];
 
-    for (var x = 50.0; x < width; x += 50.0)
-        CGContextShowTextAtPoint(context, x + 2.0, 6.0, String(x));
+        [self _addFigure:CGRectMake(20.0, 20.0, 80.0, 80.0) style:@{ @"background-color": @"rgb(242, 115, 115)", @"border-radius": @"50%" }];
+        [self _addFigure:CGRectMake(140.0, 40.0, 100.0, 60.0) style:@{ @"background-color": @"rgb(102, 153, 242)" }];
+        [self _addFigure:CGRectMake(260.0, 120.0, 60.0, 100.0) style:@{ @"background-color": @"rgb(115, 204, 128)", @"border-radius": @"50%" }];
+        [self _addFigure:CGRectMake(40.0, 140.0, 140.0, 80.0) style:@{ @"border": @"2px solid rgb(77, 77, 77)", @"box-sizing": @"border-box" }];
 
-    for (var y = 50.0; y < height; y += 50.0)
-        CGContextShowTextAtPoint(context, 2.0, y + 6.0, String(y));
+        [self addSubview:_figures];
+        [self _centreFigures];
+    }
 
-    CGContextSetStrokeColor(context, [CPColor colorWithRed:0.25 green:0.45 blue:0.90 alpha:1.0]);
-    CGContextSetLineWidth(context, 1.0);
-    CGContextBeginPath(context);
-    CGContextMoveToPoint(context, 0.0, 0.0);
-    CGContextAddLineToPoint(context, width, height);
-    CGContextMoveToPoint(context, width, 0.0);
-    CGContextAddLineToPoint(context, 0.0, height);
-    CGContextStrokePath(context);
+    return self;
+}
 
-    CGContextSetStrokeColor(context, [CPColor colorWithWhite:0.25 alpha:1.0]);
-    CGContextSetLineWidth(context, 2.0);
-    CGContextStrokeEllipseInRect(context, CGRectMake(width / 2.0 - 110.0, height / 2.0 - 50.0, 100.0, 100.0));
-    CGContextStrokeRect(context, CGRectMake(width / 2.0 + 10.0, height / 2.0 - 50.0, 100.0, 100.0));
+- (void)_addFigure:(CGRect)aFrame style:(CPDictionary)aStyle
+{
+    var figure = [[CPView alloc] initWithFrame:aFrame];
 
-    CGContextSetStrokeColor(context, [CPColor colorWithRed:0.90 green:0.15 blue:0.15 alpha:1.0]);
-    CGContextSetLineWidth(context, 1.0);
-    CGContextStrokeRect(context, CGRectInset(bounds, 0.5, 0.5));
+    [figure setBackgroundColor:[CPColor colorWithCSSDictionary:aStyle]];
+    [_figures addSubview:figure];
+}
+
+- (void)_centreFigures
+{
+    if (!_figures)
+        return;
+
+    var size = [_figures frameSize];
+
+    [_figures setFrameOrigin:CGPointMake(FLOOR((CGRectGetWidth([self bounds]) - size.width) / 2.0), FLOOR((CGRectGetHeight([self bounds]) - size.height) / 2.0))];
+}
+
+- (void)setFrameSize:(CGSize)aSize
+{
+    [super setFrameSize:aSize];
+    [self _centreFigures];
 }
 
 /*
-    Strokes grid lines every aStep points, on whole-pixel centres at a magnification of 1.0.
+    The frame of the group of figures, in the content view's coordinates.
 */
-- (void)_strokeGridInContext:(CGContext)aContext width:(float)aWidth height:(float)aHeight step:(float)aStep color:(CPColor)aColor
+- (CGRect)figuresFrame
 {
-    CGContextSetStrokeColor(aContext, aColor);
-    CGContextSetLineWidth(aContext, 1.0);
-    CGContextBeginPath(aContext);
+    return [_figures frame];
+}
 
-    for (var x = aStep + 0.5; x < aWidth; x += aStep)
-    {
-        CGContextMoveToPoint(aContext, x, 0.0);
-        CGContextAddLineToPoint(aContext, x, aHeight);
-    }
 
-    for (var y = aStep + 0.5; y < aHeight; y += aStep)
-    {
-        CGContextMoveToPoint(aContext, 0.0, y);
-        CGContextAddLineToPoint(aContext, aWidth, y);
-    }
+/*
+    Starts a pan: remembers where the pointer was pressed, in the window, and where the visible
+    area began, in this view.
+*/
+- (void)mouseDown:(CPEvent)anEvent
+{
+    _panStartLocation = [anEvent locationInWindow];
+    _panStartOrigin = CGPointMakeCopy([[self superview] bounds].origin);
 
-    CGContextStrokePath(aContext);
+    [[CPCursor closedHandCursor] set];
+}
+
+/*
+    Moves the visible area against the pointer, so that the content follows it. The pointer moves
+    in window points; at a magnification m, one window point is 1 / m points of this view.
+*/
+- (void)mouseDragged:(CPEvent)anEvent
+{
+    var scrollView = [self enclosingScrollView],
+        clipView = [scrollView contentView],
+        location = [anEvent locationInWindow],
+        magnification = [scrollView magnification],
+        origin = CGPointMake(_panStartOrigin.x - (location.x - _panStartLocation.x) / magnification,
+                             _panStartOrigin.y - (location.y - _panStartLocation.y) / magnification);
+
+    [clipView scrollToPoint:origin];
+    [scrollView reflectScrolledClipView:clipView];
+}
+
+/*
+    Ends a pan: the arrow returns.
+*/
+- (void)mouseUp:(CPEvent)anEvent
+{
+    [[CPCursor arrowCursor] set];
 }
 
 @end
 
 @implementation SegmentedDemosViewController : CPViewController
 {
+    CPSegmentedControl  _navigationControl;
+    CPSegmentedControl  _placesControl;
+    CPArray             _backHistory;
+    CPArray             _forwardHistory;
+    CPString            _currentPlace;
+
+    CPSegmentedControl  _viewControl;
+    CPTextField         _viewDescription;
+    CPArray             _sortOrders;
+
     CPSegmentedControl  _transportControl;
     CPSegmentedControl  _zoomControl;
     CPMenu              _zoomMenu;
@@ -144,15 +200,289 @@ var SegmentedDemosMargin        = 15.0,
 {
     var containerView = [[KitchenSinkColumnsView alloc] initWithFrame:CGRectMake(0.0, 0.0, 560.0, 460.0)],
         boxWidth = (CGRectGetWidth([containerView bounds]) - 3.0 * SegmentedDemosMargin) / 2.0,
-        transportBox = [self _makeTransportBoxWithWidth:boxWidth],
-        zoomBox = [self _makeZoomBoxWithWidth:boxWidth],
-        height = MAX(CGRectGetHeight([transportBox frame]), CGRectGetHeight([zoomBox frame]));
+        leftColumn = [self _columnWithBoxes:[[self _makeNavigationBoxWithWidth:boxWidth], [self _makeViewOptionsBoxWithWidth:boxWidth]] width:boxWidth],
+        rightColumn = [self _columnWithBoxes:[[self _makeZoomBoxWithWidth:boxWidth], [self _makeTransportBoxWithWidth:boxWidth]] width:boxWidth];
 
-    [transportBox setFrameSize:CGSizeMake(boxWidth, height)];
-    [zoomBox setFrameSize:CGSizeMake(boxWidth, height)];
-
-    [containerView setLeftColumn:transportBox rightColumn:zoomBox margin:SegmentedDemosMargin];
+    [containerView setLeftColumn:leftColumn rightColumn:rightColumn margin:SegmentedDemosMargin];
     [self setView:containerView];
+}
+
+/*
+    A column of demos: the boxes one above another, a margin apart, each as wide as the column.
+*/
+- (CPView)_columnWithBoxes:(CPArray)someBoxes width:(float)aWidth
+{
+    var column = [[CPView alloc] initWithFrame:CGRectMake(0.0, 20.0, aWidth, 0.0)],
+        y = 0.0;
+
+    for (var i = 0; i < someBoxes.length; i++)
+    {
+        var box = someBoxes[i];
+
+        [box setFrame:CGRectMake(0.0, y, aWidth, CGRectGetHeight([box frame]))];
+        [box setAutoresizingMask:CPViewWidthSizable];
+        [column addSubview:box];
+
+        y += CGRectGetHeight([box frame]) + SegmentedDemosMargin;
+    }
+
+    [column setFrameSize:CGSizeMake(aWidth, MAX(0.0, y - SegmentedDemosMargin))];
+
+    return column;
+}
+
+// --------------------------------------------------------------------------------
+// Navigation
+// --------------------------------------------------------------------------------
+
+/*
+    Back and Forward with history, as in a browser: a momentary pair where a click steps once
+    and a press held on either segment shows the places in that direction, the nearest first.
+    Neither segment shows the menu indicator, as in Safari: the history is there for those who
+    know to hold. A segment with nowhere to go is disabled, and its menu is empty, so a held press
+    opens nothing.
+
+    A select-one control below stands for the content: choosing a place goes there, and it
+    always shows where the history has arrived.
+*/
+- (CPBox)_makeNavigationBoxWithWidth:(float)aWidth
+{
+    var box = [[CPBox alloc] initWithFrame:CGRectMake(0.0, 0.0, aWidth, 100.0)],
+        content = [box contentView],
+        y = 10.0;
+
+    [box setTitle:@"Navigation"];
+
+    _backHistory = [];
+    _forwardHistory = [];
+    _currentPlace = SegmentedDemosPlaces[0];
+
+    y = [self _addCaption:@"Back and forward; hold either for its history" toView:content atY:y width:aWidth];
+
+    _navigationControl = [[CPSegmentedControl alloc] initWithFrame:CGRectMake(SegmentedDemosInnerX, y, 0.0, SegmentedDemosControlHeight)];
+    [_navigationControl setSegmentCount:2];
+    [_navigationControl setLabel:@"‹" forSegment:0];
+    [_navigationControl setLabel:@"›" forSegment:1];
+    [_navigationControl setWidth:32.0 forSegment:0];
+    [_navigationControl setWidth:32.0 forSegment:1];
+    [_navigationControl setMenu:[[CPMenu alloc] initWithTitle:@"Back"] forSegment:0];
+    [_navigationControl setMenu:[[CPMenu alloc] initWithTitle:@"Forward"] forSegment:1];
+    [_navigationControl setTrackingMode:CPSegmentSwitchTrackingMomentary];
+    [_navigationControl sizeToFit];
+    [_navigationControl setTarget:self];
+    [_navigationControl setAction:@selector(navigate:)];
+    [content addSubview:_navigationControl];
+    y += SegmentedDemosControlHeight + SegmentedDemosRowGap;
+
+    _placesControl = [CPSegmentedControl segmentedControlWithLabels:SegmentedDemosPlaces
+                                                       trackingMode:CPSegmentSwitchTrackingSelectOne
+                                                             target:self
+                                                             action:@selector(choosePlace:)];
+    [_placesControl setFrameOrigin:CGPointMake(SegmentedDemosInnerX, y)];
+    [content addSubview:_placesControl];
+    y += SegmentedDemosControlHeight + SegmentedDemosRowGap;
+
+    y = [self _addNote:@"Choose places below to build a history. Click Back or Forward to step once; hold either to jump to any place in its history."
+                toView:content
+                   atY:y
+                 width:aWidth];
+
+    [box setFrameSize:CGSizeMake(aWidth, y + 25.0)];
+    [self _updateNavigation];
+
+    return box;
+}
+
+/*
+    The places control's action: go to the chosen place.
+*/
+- (void)choosePlace:(id)sender
+{
+    var place = SegmentedDemosPlaces[[sender selectedSegment]];
+
+    if (!place || place === _currentPlace)
+        return;
+
+    _backHistory.push(_currentPlace);
+    _forwardHistory = [];
+    _currentPlace = place;
+
+    [self _updateNavigation];
+}
+
+/*
+    The navigation control's action: one step back or forward. The control is momentary, so the
+    selected segment is the one clicked.
+*/
+- (void)navigate:(id)sender
+{
+    [self _moveInHistory:[sender selectedSegment] === 0 ? -1 : 1];
+}
+
+/*
+    A place from a history menu. Its tag is the number of steps, negative going back.
+*/
+- (void)chooseHistoryItem:(id)sender
+{
+    [self _moveInHistory:[sender tag]];
+}
+
+- (void)_moveInHistory:(int)aCount
+{
+    for (var i = 0; i < Math.abs(aCount); i++)
+    {
+        if (aCount < 0 && _backHistory.length)
+        {
+            _forwardHistory.push(_currentPlace);
+            _currentPlace = _backHistory.pop();
+        }
+        else if (aCount > 0 && _forwardHistory.length)
+        {
+            _backHistory.push(_currentPlace);
+            _currentPlace = _forwardHistory.pop();
+        }
+    }
+
+    [self _updateNavigation];
+}
+
+/*
+    Shows the current place, enables each direction that has somewhere to go, and fills each
+    history menu with its places, the nearest first.
+*/
+- (void)_updateNavigation
+{
+    [_placesControl setSelectedSegment:[SegmentedDemosPlaces indexOfObject:_currentPlace]];
+    [_navigationControl setEnabled:_backHistory.length > 0 forSegment:0];
+    [_navigationControl setEnabled:_forwardHistory.length > 0 forSegment:1];
+
+    [self _fillHistoryMenu:[_navigationControl menuForSegment:0] withPlaces:_backHistory direction:-1];
+    [self _fillHistoryMenu:[_navigationControl menuForSegment:1] withPlaces:_forwardHistory direction:1];
+}
+
+- (void)_fillHistoryMenu:(CPMenu)aMenu withPlaces:(CPArray)somePlaces direction:(int)aDirection
+{
+    [aMenu removeAllItems];
+
+    for (var i = somePlaces.length - 1, steps = 1; i >= 0; i--, steps++)
+    {
+        var item = [aMenu addItemWithTitle:somePlaces[i] action:@selector(chooseHistoryItem:) keyEquivalent:@""];
+
+        [item setTarget:self];
+        [item setTag:aDirection * steps];
+    }
+}
+
+// --------------------------------------------------------------------------------
+// View Options
+// --------------------------------------------------------------------------------
+
+/*
+    A view switcher with options: a select-one control that chooses how a folder is shown, where
+    a press held on any segment offers that view's sort order. Each view keeps its own order, and
+    the menu shows it with a checkmark. Every segment shows the menu indicator, because nothing
+    else would tell the user that the options are there.
+
+    Choosing an order does not switch views, as in canonical AppKit, where a menu choice never
+    changes the selection: holding Icons while List is shown sets the order that Icons will use.
+    The description below follows the view that is shown.
+*/
+- (CPBox)_makeViewOptionsBoxWithWidth:(float)aWidth
+{
+    var box = [[CPBox alloc] initWithFrame:CGRectMake(0.0, 0.0, aWidth, 100.0)],
+        content = [box contentView],
+        y = 10.0;
+
+    [box setTitle:@"View Options"];
+
+    _sortOrders = SegmentedDemosViews.map(function() { return SegmentedDemosSortOrders[0]; });
+
+    y = [self _addCaption:@"Choose a view; hold any view for its sort order" toView:content atY:y width:aWidth];
+
+    _viewControl = [CPSegmentedControl segmentedControlWithLabels:SegmentedDemosViews
+                                                     trackingMode:CPSegmentSwitchTrackingSelectOne
+                                                           target:self
+                                                           action:@selector(chooseView:)];
+
+    for (var i = 0; i < SegmentedDemosViews.length; i++)
+    {
+        [_viewControl setMenu:[self _makeSortMenuForView:i] forSegment:i];
+        [_viewControl setShowsMenuIndicator:YES forSegment:i];
+    }
+
+    [_viewControl setSelectedSegment:0];
+    [_viewControl sizeToFit];
+    [_viewControl setFrameOrigin:CGPointMake(SegmentedDemosInnerX, y)];
+    [content addSubview:_viewControl];
+    y += SegmentedDemosControlHeight + SegmentedDemosRowGap;
+
+    _viewDescription = [CPTextField labelWithTitle:@""];
+    [_viewDescription setFrame:CGRectMake(SegmentedDemosInnerX, y, aWidth - 2.0 * SegmentedDemosInnerX, 20.0)];
+    [_viewDescription setAutoresizingMask:CPViewWidthSizable];
+    [content addSubview:_viewDescription];
+    y += 20.0 + SegmentedDemosRowGap;
+
+    y = [self _addNote:@"Hold a view that is not shown and change its order: the view stays as it is, and the order waits for that view."
+                toView:content
+                   atY:y
+                 width:aWidth];
+
+    [box setFrameSize:CGSizeMake(aWidth, y + 25.0)];
+    [self _updateViewDescription];
+
+    return box;
+}
+
+/*
+    The sort menu of one view. Each item's tag is the view's index times ten plus the order's
+    index.
+*/
+- (CPMenu)_makeSortMenuForView:(int)aView
+{
+    var menu = [[CPMenu alloc] initWithTitle:SegmentedDemosViews[aView]];
+
+    for (var i = 0; i < SegmentedDemosSortOrders.length; i++)
+    {
+        var item = [menu addItemWithTitle:@"Sort by " + SegmentedDemosSortOrders[i] action:@selector(chooseSortOrder:) keyEquivalent:@""];
+
+        [item setTarget:self];
+        [item setTag:aView * 10 + i];
+        [item setState:i === 0 ? CPOnState : CPOffState];
+    }
+
+    return menu;
+}
+
+/*
+    The view control's action: show the chosen view with its own order.
+*/
+- (void)chooseView:(id)sender
+{
+    [self _updateViewDescription];
+}
+
+/*
+    An order from a view's menu: it becomes that view's order, and the checkmark moves to it.
+*/
+- (void)chooseSortOrder:(id)sender
+{
+    var view = FLOOR([sender tag] / 10),
+        order = [sender tag] % 10,
+        items = [[_viewControl menuForSegment:view] itemArray];
+
+    _sortOrders[view] = SegmentedDemosSortOrders[order];
+
+    for (var i = 0; i < items.length; i++)
+        [items[i] setState:i === order ? CPOnState : CPOffState];
+
+    [self _updateViewDescription];
+}
+
+- (void)_updateViewDescription
+{
+    var view = [_viewControl selectedSegment];
+
+    [_viewDescription setStringValue:SegmentedDemosViews[view] + @" view, sorted by " + _sortOrders[view]];
 }
 
 // --------------------------------------------------------------------------------
@@ -167,7 +497,7 @@ var SegmentedDemosMargin        = 15.0,
 */
 - (CPBox)_makeTransportBoxWithWidth:(float)aWidth
 {
-    var box = [[CPBox alloc] initWithFrame:CGRectMake(SegmentedDemosMargin, 20.0, aWidth, 100.0)],
+    var box = [[CPBox alloc] initWithFrame:CGRectMake(0.0, 0.0, aWidth, 100.0)],
         content = [box contentView],
         labels = [@"⏮", @"⏪", @"▶", @"⏩", @"⏭"],
         y = 10.0;
@@ -208,16 +538,15 @@ var SegmentedDemosMargin        = 15.0,
 /*
     A zoom control over a scroll view: zoom out, the magnification, and zoom in. The middle
     segment shows the magnification and has a menu of levels, marked by the menu indicator. As in
-    AppKit, a click on it returns to actual size, and a press held on it opens the menu. Zoom out
+    AppKit, a click on it returns to actual size, centred on the figures, and a press held on it
+    opens the menu. Zoom out
     and zoom in step through the same levels as the menu. CPScrollView has AppKit's magnification
-    API; this scroll view allows magnification from 25% to 400%.
-
-    The levels put 100% in the middle, with three below it and three above, because drawing below
-    a magnification of 1.0 is where faults appear; the content view shows them.
+    API; this scroll view allows magnification from 25% to 400%, with 100% in the middle of the
+    levels.
 */
 - (CPBox)_makeZoomBoxWithWidth:(float)aWidth
 {
-    var box = [[CPBox alloc] initWithFrame:CGRectMake(2.0 * SegmentedDemosMargin + aWidth, 20.0, aWidth, 100.0)],
+    var box = [[CPBox alloc] initWithFrame:CGRectMake(0.0, 0.0, aWidth, 100.0)],
         content = [box contentView],
         y = 10.0;
 
@@ -258,7 +587,7 @@ var SegmentedDemosMargin        = 15.0,
     [content addSubview:_zoomScrollView];
     y += SegmentedDemosZoomHeight + SegmentedDemosRowGap;
 
-    y = [self _addNote:@"Click the magnification for 100%; hold it for a level or Zoom to Fit. At every level the red border, the diagonals and the grid labels must be whole."
+    y = [self _addNote:@"Press and drag anywhere in the view to pan it. Click the magnification to return to 100%; hold it to choose a level or Zoom to Fit."
                 toView:content
                    atY:y
                  width:aWidth];
@@ -309,7 +638,7 @@ var SegmentedDemosMargin        = 15.0,
             break;
 
         case 1:
-            [self _setMagnification:1.0];
+            [self _centreOnFiguresAtMagnification:1.0];
             break;
 
         case 2:
@@ -338,10 +667,23 @@ var SegmentedDemosMargin        = 15.0,
         minMagnification = [_zoomScrollView minMagnification];
 
     [[_zoomScrollView documentView] setFrameSize:CGSizeMake(Math.ceil(MAX(400.0, size.width / minMagnification)), Math.ceil(MAX(300.0, size.height / minMagnification)))];
+    [self _centreOnFiguresAtMagnification:[_zoomScrollView magnification]];
 }
 
 /*
-    The scroll view widens with the window, so the canvas grows with it.
+    Sets the magnification and brings the figures to the centre of the visible area.
+*/
+- (void)_centreOnFiguresAtMagnification:(float)aMagnification
+{
+    var figures = [[_zoomScrollView documentView] figuresFrame];
+
+    [_zoomScrollView setMagnification:aMagnification centeredAtPoint:CGPointMake(CGRectGetMidX(figures), CGRectGetMidY(figures))];
+    [self _showMagnification];
+}
+
+/*
+    The scroll view widens with the window, so the canvas grows with it, and the figures come back
+    to the centre.
 */
 - (void)zoomScrollViewFrameDidChange:(CPNotification)aNotification
 {
@@ -349,25 +691,31 @@ var SegmentedDemosMargin        = 15.0,
 }
 
 /*
-    Zoom to Fit: the largest magnification at which the whole document is visible.
+    Zoom to Fit: the largest magnification at which all the figures are visible, with a margin,
+    centred on them.
 */
 - (void)zoomToFit:(id)sender
 {
     var visibleSize = [[_zoomScrollView contentView] frameSize],
-        documentSize = [[_zoomScrollView documentView] frameSize];
+        figures = CGRectInset([[_zoomScrollView documentView] figuresFrame], -20.0, -20.0);
 
-    [self _setMagnification:MIN(visibleSize.width / documentSize.width, visibleSize.height / documentSize.height)];
+    [self _centreOnFiguresAtMagnification:MIN(visibleSize.width / CGRectGetWidth(figures), visibleSize.height / CGRectGetHeight(figures))];
 }
 
 /*
-    Sets the magnification of the scroll view, shows it on the magnification segment, and moves
-    the menu's checkmark to its level; a magnification between levels, as Zoom to Fit gives, has
-    none.
+    Sets the magnification of the scroll view, keeping the centre of the visible area in place,
+    as canonical AppKit does. The magnification then shows on the magnification segment, and the
+    menu's checkmark moves to its level; a magnification between levels, as Zoom to Fit gives,
+    has none.
 */
 - (void)_setMagnification:(float)aMagnification
 {
     [_zoomScrollView setMagnification:aMagnification];
+    [self _showMagnification];
+}
 
+- (void)_showMagnification
+{
     var percentage = Math.round([_zoomScrollView magnification] * 100.0),
         items = [_zoomMenu itemArray];
 
