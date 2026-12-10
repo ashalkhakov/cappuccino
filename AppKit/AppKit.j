@@ -80,6 +80,7 @@
 @import "CPOutlineView.j"
 @import "CPPanel.j"
 @import "CPPasteboard.j"
+@import "CPPathControl.j"
 @import "CPPopover.j"
 @import "CPPopUpButton.j"
 @import "CPPredicateEditor.j"
