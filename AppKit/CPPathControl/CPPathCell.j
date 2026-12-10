@@ -23,6 +23,7 @@
 @import <Foundation/CPURL.j>
 
 @import "CPActionCell.j"
+@import "CPPlatformString.j"
 @import "CPPathControl_Constants.j"
 @import "CPPathComponentCell.j"
 
@@ -73,6 +74,9 @@
     CPColor                 _backgroundColor;
     CPString                _placeholderString;
     CPAttributedString      _placeholderAttributedString;
+
+    /* The number of separators last drawn, so that extra ones are hidden */
+    int                     _drawnSeparatorCount;
 }
 
 /*!
@@ -285,7 +289,19 @@
 */
 - (void)setPathComponentCells:(CPArray)someCells
 {
+    var oldCells = _pathComponentCells,
+        oldView = [self controlView];
+
     _pathComponentCells = someCells ? [someCells copy] : [];
+
+    /*
+        A cell that leaves the path takes its drawing out of the view with
+        it; the view would otherwise keep showing it.
+    */
+    if (oldView && [oldView respondsToSelector:@selector(_removeCellDrawingElementsForCell:)])
+        for (var i = 0, count = oldCells.length; i < count; i++)
+            if ([_pathComponentCells indexOfObjectIdenticalTo:oldCells[i]] === CPNotFound)
+                [oldView _removeCellDrawingElementsForCell:oldCells[i]];
     _clickedPathComponentCell = nil;
 
     var controlView = [self controlView],
@@ -295,6 +311,7 @@
     {
         [_pathComponentCells[i] setControlView:controlView];
         [_pathComponentCells[i] setControlSize:controlSize];
+        [_pathComponentCells[i] setEnabled:[self isEnabled]];
     }
 
     [self _updateControlView];
@@ -312,6 +329,18 @@
 }
 
 /*!
+    Sets whether the cell is enabled, and gives the state to the component
+    cells, which draw their titles in the disabled colour.
+*/
+- (void)setEnabled:(BOOL)isEnabled
+{
+    [super setEnabled:isEnabled];
+
+    for (var i = 0, count = _pathComponentCells.length; i < count; i++)
+        [_pathComponentCells[i] setEnabled:isEnabled];
+}
+
+/*!
     Sets the control size, and gives it to the component cells, as
     canonical AppKit documents.
 */
@@ -323,13 +352,170 @@
         [_pathComponentCells[i] setControlSize:aSize];
 }
 
+// MARK: - Geometry
+
+/*
+    2026-12-10: Geometry, after canonical AppKit (macOS 27.3, by probe):
+    - A component's width holds its image, its title and the space around
+      them, and, for every component but the last, the separator after it;
+      a component's rectangle includes its separator. The theme of the
+      control view gives the measures: "component-inset", "image-size",
+      "image-title-spacing", "separator-width" and
+      "minimum-component-width".
+    - When the components do not fit, they shrink in a fixed order, each
+      to the minimum width, which shows the image only: first the middle
+      ones from left to right, but not the one before the last; then the
+      first; then the one before the last. The last keeps its width. When
+      even that is not enough, the last is dropped (its rectangle is
+      empty), and the one before it shrinks below the minimum to fill what
+      remains.
+    - The width of the control does not depend on the control size; the
+      height does, and comes from the theme's "min-size".
+    - In the pop-up style only the last component is laid out.
+*/
+
+/*
+    Returns the width that aCell needs in aView: its image, its title, the
+    space around them and, unless it is the last component, the separator.
+
+    2026-12-10: The title gets one point more than it measures, as a
+    segment's label does: rendered text can need a fraction of a pixel more
+    than the measurement, and a title even that much too narrow is
+    shortened with an ellipsis that takes whole letters with it.
+*/
+- (float)_naturalWidthOfComponentCell:(CPPathComponentCell)aCell isLast:(BOOL)isLast inView:(CPView)aView
+{
+    var inset = [self _themeValueForAttribute:@"component-inset" inView:aView] || CGInsetMakeZero(),
+        title = [aCell stringValue],
+        titleWidth = title ? Math.ceil(([CPPlatformString sizeOfString:title withFont:[aCell font] forWidth:0] || CGSizeMakeZero()).width) + 1.0 : 0.0,
+        width = inset.left + titleWidth + inset.right;
+
+    if ([aCell image])
+    {
+        var imageSize = [self _themeValueForAttribute:@"image-size" inView:aView] || CGSizeMakeZero();
+
+        width += imageSize.width + (titleWidth > 0.0 ? ([self _themeValueForAttribute:@"image-title-spacing" inView:aView] || 0.0) : 0.0);
+    }
+
+    if (!isLast)
+        width += [self _themeValueForAttribute:@"separator-width" inView:aView] || 0.0;
+
+    return Math.ceil(width);
+}
+
+/*
+    Returns the widths of the components in a row anAvailableWidth points
+    wide: their natural widths, shrunk in canonical AppKit's order when the
+    row is too narrow. A dropped component has a width of 0.
+*/
+- (CPArray)_componentWidthsForAvailableWidth:(float)anAvailableWidth inView:(CPView)aView
+{
+    var cells = _pathComponentCells,
+        count = cells.length,
+        widths = [],
+        minimums = [],
+        minimumWidth = [self _themeValueForAttribute:@"minimum-component-width" inView:aView] || 0.0,
+        total = 0.0;
+
+    for (var i = 0; i < count; i++)
+    {
+        widths[i] = [self _naturalWidthOfComponentCell:cells[i] isLast:(i === count - 1) inView:aView];
+        minimums[i] = Math.min(widths[i], minimumWidth);
+        total += widths[i];
+    }
+
+    var excess = total - anAvailableWidth;
+
+    if (excess <= 0.0 || count === 0)
+        return widths;
+
+    var order = [];
+
+    for (var i = 1; i < count - 2; i++)
+        order.push(i);
+
+    if (count > 1)
+        order.push(0);
+
+    if (count > 2)
+        order.push(count - 2);
+
+    for (var i = 0; i < order.length && excess > 0.0; i++)
+    {
+        var index = order[i],
+            reduction = Math.min(excess, widths[index] - minimums[index]);
+
+        widths[index] -= reduction;
+        excess -= reduction;
+    }
+
+    if (excess <= 0.0)
+        return widths;
+
+    /*
+        Even at the minimum the row is too wide: the last component goes, and
+        the others give up what remains, from the end backwards.
+    */
+    excess -= widths[count - 1];
+    widths[count - 1] = 0.0;
+
+    for (var i = count - 2; i >= 0 && excess > 0.0; i--)
+    {
+        var reduction = Math.min(excess, widths[i]);
+
+        widths[i] -= reduction;
+        excess -= reduction;
+    }
+
+    return widths;
+}
+
+/*
+    Returns the rectangles of the components in aFrame of aView, each with
+    its separator; a component that is not shown has an empty rectangle.
+*/
+- (CPArray)_componentFramesWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    var cells = _pathComponentCells,
+        count = cells.length,
+        frames = [];
+
+    if (_pathStyle === CPPathStylePopUp)
+    {
+        for (var i = 0; i < count - 1; i++)
+            frames.push(CGRectMakeZero());
+
+        if (count)
+            frames.push(CGRectMake(CGRectGetMinX(aFrame), CGRectGetMinY(aFrame), [self _naturalWidthOfComponentCell:cells[count - 1] isLast:YES inView:aView], CGRectGetHeight(aFrame)));
+
+        return frames;
+    }
+
+    var widths = [self _componentWidthsForAvailableWidth:CGRectGetWidth(aFrame) inView:aView],
+        x = CGRectGetMinX(aFrame);
+
+    for (var i = 0; i < count; i++)
+    {
+        frames.push(widths[i] > 0.0 ? CGRectMake(x, CGRectGetMinY(aFrame), widths[i], CGRectGetHeight(aFrame)) : CGRectMakeZero());
+        x += widths[i];
+    }
+
+    return frames;
+}
+
 /*!
-    Returns the rectangle of aCell within aFrame of aView, or a zero
-    rectangle if the cell is not one of the components or is not visible.
+    Returns the rectangle of aCell within aFrame of aView, separator
+    included, or a zero rectangle if the cell is not one of the components
+    or is not visible.
 */
 - (CGRect)rectOfPathComponentCell:(CPPathComponentCell)aCell withFrame:(CGRect)aFrame inView:(CPView)aView
 {
-    return CGRectMakeZero();
+    var index = [_pathComponentCells indexOfObjectIdenticalTo:aCell];
+
+    if (index === CPNotFound)
+        return CGRectMakeZero();
+
+    return [self _componentFramesWithFrame:aFrame inView:aView][index];
 }
 
 /*!
@@ -337,7 +523,58 @@
 */
 - (CPPathComponentCell)pathComponentCellAtPoint:(CGPoint)aPoint withFrame:(CGRect)aFrame inView:(CPView)aView
 {
+    var frames = [self _componentFramesWithFrame:aFrame inView:aView];
+
+    for (var i = 0, count = frames.length; i < count; i++)
+        if (!CGRectIsEmpty(frames[i]) && CGRectContainsPoint(frames[i], aPoint))
+            return _pathComponentCells[i];
+
     return nil;
+}
+
+/*!
+    Returns the size that shows every component at its natural width, with
+    the height of the theme's "min-size" for the control size. Without
+    components it is the size of the placeholder, or a zero size.
+
+    2026-12-10: The pop-up style's size will add its arrows when that style
+    is drawn; until then it is the size of the last component.
+*/
+- (CGSize)cellSize
+{
+    var view = [self _themeView],
+        minSize = [self _themeValueForAttribute:@"min-size" inView:view],
+        height = minSize ? minSize.height : 0.0,
+        cells = _pathComponentCells,
+        count = cells.length;
+
+    if (!count)
+    {
+        var placeholder = [self _placeholderText];
+
+        if (!placeholder)
+            return CGSizeMakeZero();
+
+        var inset = [self _themeValueForAttribute:@"component-inset" inView:view] || CGInsetMakeZero(),
+            size = [CPPlatformString sizeOfString:placeholder withFont:[self font] forWidth:0] || CGSizeMakeZero();
+
+        return CGSizeMake(Math.ceil(inset.left + size.width + inset.right), Math.ceil(size.height));
+    }
+
+    if (_pathStyle === CPPathStylePopUp)
+        return CGSizeMake([self _naturalWidthOfComponentCell:cells[count - 1] isLast:YES inView:view], height);
+
+    var width = 0.0;
+
+    for (var i = 0; i < count; i++)
+        width += [self _naturalWidthOfComponentCell:cells[i] isLast:(i === count - 1) inView:view];
+
+    return CGSizeMake(width, height);
+}
+
+- (CGSize)cellSizeForBounds:(CGRect)aRect
+{
+    return [self cellSize];
 }
 
 /*!
@@ -347,6 +584,178 @@
 - (CPPathComponentCell)clickedPathComponentCell
 {
     return _clickedPathComponentCell;
+}
+
+// MARK: - Drawing
+
+/*
+    Returns the placeholder text, the attributed one's characters first, or
+    nil.
+
+    2026-12-10: Canonical AppKit draws the attributed placeholder when it is
+    set and the plain one otherwise. The cell draws text as plain text in
+    its own font, so it draws the attributed placeholder's characters
+    without their attributes.
+*/
+- (CPString)_placeholderText
+{
+    if (_placeholderAttributedString)
+        return [_placeholderAttributedString string];
+
+    return _placeholderString;
+}
+
+/*
+    The title that the cell draws itself is its placeholder, shown while
+    the path has no components; the components draw their own titles.
+*/
+- (CPString)_titleString
+{
+    return [self _placeholderText] || @"";
+}
+
+/*
+    The placeholder is drawn in the placeholder text colour.
+*/
+- (CPColor)_textColorInView:(CPView)aView
+{
+    return [CPColor placeholderTextColor];
+}
+
+/*!
+    Draws the path in aFrame of aView: the background, each visible
+    component through its component cell, the separators between them, or
+    the placeholder when there are no components.
+*/
+/*
+    2026-12-10: The separators are the theme's "separator-image", centred in
+    the separator's part of each component's rectangle. A component that is
+    not shown hides its drawing. Canonical AppKit draws no background by
+    default; a background colour fills the whole frame.
+*/
+- (void)drawInteriorWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    if (!aView)
+        return;
+
+    var cell = self,
+        previousDrawingValues = _CPViewBeginDrawing(aView);
+
+    try
+    {
+        [self _performWithActiveView:aView function:function()
+        {
+            [cell _drawPathWithFrame:aFrame inView:aView];
+        }];
+    }
+    finally
+    {
+        _CPViewEndDrawing(previousDrawingValues);
+    }
+}
+
+- (void)_drawPathWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    [self _drawBackgroundWithFrame:aFrame inView:aView];
+
+    var cells = _pathComponentCells,
+        count = cells.length,
+        frames = [self _componentFramesWithFrame:aFrame inView:aView],
+        separatorWidth = [self _themeValueForAttribute:@"separator-width" inView:aView] || 0.0,
+        separatorImage = [self _themeValueForAttribute:@"separator-image" inView:aView],
+        isStandard = _pathStyle !== CPPathStylePopUp;
+
+    if (count)
+        _CPCellHideElement([aView _cellDrawingElement:@"title" forCell:self]);
+    else
+        [self _drawPlaceholderWithFrame:aFrame inView:aView];
+
+    for (var i = 0; i < count; i++)
+    {
+        var componentCell = cells[i],
+            frame = frames[i],
+            hasSeparator = isStandard && i < count - 1 && !CGRectIsEmpty(frame);
+
+        if (CGRectIsEmpty(frame))
+            [componentCell _hideInView:aView];
+        else
+        {
+            var contentFrame = CGRectMakeCopy(frame);
+
+            if (hasSeparator)
+                contentFrame.size.width = Math.max(0.0, CGRectGetWidth(frame) - separatorWidth);
+
+            [componentCell drawWithFrame:contentFrame inView:aView];
+        }
+
+        var separatorName = @"separator-" + i;
+
+        if (hasSeparator && separatorImage)
+        {
+            var imageSize = [separatorImage size] || CGSizeMakeZero(),
+                slotLeft = CGRectGetMaxX(frame) - separatorWidth;
+
+            _CPCellDrawImage(aView, self, separatorName, separatorImage, CGRectMake(Math.round(slotLeft + (separatorWidth - imageSize.width) / 2.0), Math.round(CGRectGetMidY(frame) - imageSize.height / 2.0), imageSize.width, imageSize.height));
+        }
+        else
+            [self _hideSeparator:i inView:aView];
+    }
+
+    for (var i = Math.max(0, count - 1); i < _drawnSeparatorCount; i++)
+        [self _hideSeparator:i inView:aView];
+
+    _drawnSeparatorCount = count;
+}
+
+- (void)_hideSeparator:(int)anIndex inView:(CPView)aView
+{
+    _CPCellHideElement([aView _cellDrawingElement:@"separator-" + anIndex forCell:self]);
+    _CPCellHideElement([aView _cellDrawingElement:@"separator-" + anIndex + @"-css" forCell:self]);
+}
+
+/*
+    Fills aFrame with the background colour, if the cell has one.
+*/
+- (void)_drawBackgroundWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    if (!_backgroundColor)
+    {
+        _CPCellHideElement([aView _cellDrawingElement:@"background" forCell:self]);
+        return;
+    }
+
+    var element = [aView _cellDrawingElement:@"background" forCell:self tagName:@"div"];
+
+    _CPCellRestoreCSSColor(element);
+    _CPCellSetElementFrame(element, aFrame);
+
+    if ([_backgroundColor isCSSBased])
+    {
+        element.style.background = "";
+        element.style.border = "";
+        _CPCellApplyCSSColor(element, _backgroundColor, aView);
+    }
+    else
+        _CPCellApplyPlainColor(element, _backgroundColor, YES); /* fills, as a bezel does */
+}
+
+/*
+    Draws the placeholder, centred vertically and inset like a component's
+    title, or hides it if there is none.
+*/
+- (void)_drawPlaceholderWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    if (![self _placeholderText])
+    {
+        _CPCellHideElement([aView _cellDrawingElement:@"title" forCell:self]);
+        return;
+    }
+
+    var inset = [self _themeValueForAttribute:@"component-inset" inView:aView] || CGInsetMakeZero(),
+        lineHeight = [[self font] defaultLineHeightForFont] || CGRectGetHeight(aFrame),
+        frame = CGRectMake(CGRectGetMinX(aFrame) + inset.left, Math.round(CGRectGetMidY(aFrame) - lineHeight / 2.0), Math.max(0.0, CGRectGetWidth(aFrame) - inset.left - inset.right), lineHeight);
+
+    [self _drawTitleWithFrame:frame inView:aView];
 }
 
 // MARK: - Pointer

@@ -32,6 +32,7 @@
 @import <AppKit/CPColorWell.j>
 @import <AppKit/CPDatePicker.j>
 @import <AppKit/CPLevelIndicator.j>
+@import <AppKit/CPPathControl.j>
 @import <AppKit/CPPopUpButton.j>
 @import <AppKit/CPProgressIndicator.j>
 @import <AppKit/CPRadio.j>
@@ -6648,6 +6649,57 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
     [self registerThemeValues:themedSwitchValues forView:aSwitch];
 
     return aSwitch;
+}
+
+#pragma mark -
+#pragma mark Path Control
+
++ (CPPathControl)makePathControl
+{
+    var pathControl = [[CPPathControl alloc] initWithFrame:CGRectMake(0.0, 0.0, 300.0, 22.0)];
+
+    [pathControl setURL:[CPURL URLWithString:@"https://example.com/Users/Shared/Projects"]];
+
+    return pathControl;
+}
+
+/*
+    2026-12-10: Aristo3's path control follows canonical AppKit's measures
+    (macOS 27.3, by probe): 22, 20 and 18 points high at the regular, small
+    and mini sizes, the system font at 13 points at every size, components
+    that shrink to 31 points, and a ">" chevron after each component but the
+    last. The insets and the separator's width are fitted to the probe's
+    widths. There is no background. The chevron takes the secondary text
+    colour; the titles take the label colour, grey when disabled.
+*/
++ (CPPathControl)themedPathControl
+{
+    var pathControl = [self makePathControl],
+        chevron = A3MaskIconOfSize(svgChevronRight, A3CPColorInactiveText, CGSizeMake(12, 12)),
+        hudChevron = A3MaskIconOfSize(svgChevronRight, [CPColor colorWithWhite:1.0 alpha:0.5], CGSizeMake(12, 12)),
+
+        themedPathControlValues =
+        [
+         [@"font",                      [CPFont systemFontOfSize:13.0]],
+         [@"text-color",                A3CPColorActiveText],
+         [@"text-color",                A3CPColorInactiveText,                      CPThemeStateDisabled],
+         [@"text-color",                [CPColor whiteColor],                       CPThemeStateHUD],
+         [@"text-color",                [CPColor colorWithWhite:1.0 alpha:0.4],     [CPThemeStateHUD, CPThemeStateDisabled]],
+         [@"min-size",                  CGSizeMake(-1.0, 22.0)],
+         [@"min-size",                  CGSizeMake(-1.0, 20.0),                     CPThemeStateControlSizeSmall],
+         [@"min-size",                  CGSizeMake(-1.0, 18.0),                     CPThemeStateControlSizeMini],
+         [@"component-inset",           CGInsetMake(0.0, 4.0, 0.0, 4.0)],
+         [@"image-size",                CGSizeMake(16.0, 16.0)],
+         [@"image-title-spacing",       4.0],
+         [@"separator-width",           7.0],
+         [@"separator-image",           chevron],
+         [@"separator-image",           hudChevron,                                 CPThemeStateHUD],
+         [@"minimum-component-width",   31.0]
+        ];
+
+    [self registerThemeValues:themedPathControlValues forView:pathControl];
+
+    return pathControl;
 }
 
 #pragma mark -

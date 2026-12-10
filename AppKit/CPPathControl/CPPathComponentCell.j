@@ -79,6 +79,77 @@
     _URL = aURL;
 }
 
+/*
+    Sets the values that each initializer shares.
+
+    2026-12-10: A component shows one line that ends in an ellipsis when it
+    is shortened.
+*/
+- (void)_initCellDefaults
+{
+    [super _initCellDefaults];
+
+    [self setLineBreakMode:CPLineBreakByTruncatingTail];
+    [self setUsesSingleLineMode:YES];
+}
+
+/*!
+    Draws the component's image at the left of aFrame and its title after
+    it, both centred vertically, inset by the theme's "component-inset". A
+    title with too little room to show a character is hidden, so that a
+    shortened component shows its image only.
+*/
+- (void)drawInteriorWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    if (!aView)
+        return;
+
+    var inset = [self _themeValueForAttribute:@"component-inset" inView:aView] || CGInsetMakeZero(),
+        left = CGRectGetMinX(aFrame) + inset.left,
+        right = CGRectGetMaxX(aFrame) - inset.right,
+        imageName = @"component-image";
+
+    if (_componentImage)
+    {
+        var imageSize = [self _themeValueForAttribute:@"image-size" inView:aView] || [_componentImage size] || CGSizeMakeZero(),
+            spacing = [self _themeValueForAttribute:@"image-title-spacing" inView:aView] || 0.0;
+
+        _CPCellDrawImage(aView, self, imageName, _componentImage, CGRectMake(left, Math.round(CGRectGetMidY(aFrame) - imageSize.height / 2.0), imageSize.width, imageSize.height));
+
+        left += imageSize.width + spacing;
+    }
+    else
+    {
+        _CPCellHideElement([aView _cellDrawingElement:imageName forCell:self]);
+        _CPCellHideElement([aView _cellDrawingElement:imageName + @"-css" forCell:self]);
+    }
+
+    var font = [self font],
+        lineHeight = (font && [font defaultLineHeightForFont]) || CGRectGetHeight(aFrame),
+        titleWidth = right - left,
+        minimumTitleWidth = font ? [font size] : 8.0;
+
+    if (titleWidth < minimumTitleWidth)
+    {
+        _CPCellHideElement([aView _cellDrawingElement:@"title" forCell:self]);
+        return;
+    }
+
+    [super drawInteriorWithFrame:CGRectMake(left, Math.round(CGRectGetMidY(aFrame) - lineHeight / 2.0), titleWidth, lineHeight) inView:aView];
+}
+
+/*
+    Hides everything the cell draws in aView, for a component that is not
+    shown.
+*/
+- (void)_hideInView:(CPView)aView
+{
+    var names = [@"title", @"background", @"border", @"component-image", @"component-image-css"];
+
+    for (var i = 0; i < names.length; i++)
+        _CPCellHideElement([aView _cellDrawingElement:names[i] forCell:self]);
+}
+
 /*!
     Returns a copy of the cell. The copy has no item of its own yet.
 */

@@ -83,6 +83,24 @@
     return @"path-control";
 }
 
+/*
+    The measures of a component, which the cell reads from the control's
+    theme: the space at its left and right, the size of its image, the
+    space between image and title, the width of the separator after it, the
+    separator's image, and the width a shortened component keeps.
+*/
++ (CPDictionary)themeAttributes
+{
+    return @{
+            @"component-inset": CGInsetMakeZero(),
+            @"image-size": CGSizeMake(16.0, 16.0),
+            @"image-title-spacing": 0.0,
+            @"separator-width": 0.0,
+            @"separator-image": [CPNull null],
+            @"minimum-component-width": 0.0
+        };
+}
+
 - (id)initWithFrame:(CGRect)aFrame
 {
     self = [super initWithFrame:aFrame];
@@ -147,6 +165,26 @@
 {
     [self setNeedsLayout];
     [self setNeedsDisplay:YES];
+}
+
+/*
+    The control draws its cell when it lays out, as CPCell's drawing model
+    asks: the cell keeps its drawing elements in the control.
+*/
+- (void)layoutSubviews
+{
+    [_cell drawWithFrame:[self bounds] inView:self];
+}
+
+/*!
+    Resizes the control to show every component at its natural width, with
+    the height of the theme for the control size.
+*/
+- (void)sizeToFit
+{
+    var size = [_cell cellSize];
+
+    [self setFrameSize:CGSizeMake(size.width, size.height > 0.0 ? size.height : CGRectGetHeight([self frame]))];
 }
 
 // MARK: - Attributes that the cell shares
