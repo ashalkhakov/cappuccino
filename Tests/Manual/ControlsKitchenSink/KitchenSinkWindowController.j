@@ -33,6 +33,11 @@
     appearance. Two windows can so show the light and the dark appearance side by side.
 
     A KitchenSinkToolbarController builds the toolbar. Its controls send their actions here.
+
+    The tabs are a tab view without tabs and a tab row above it (KitchenSinkTabRow.j), a segmented
+    control that shows a fixed number of tabs and offers the others in a menu. The tab view is set
+    half the row's height down, and the row is centred on its top edge, where a tab view draws
+    its own tabs.
 */
 
 @import <Foundation/Foundation.j>
@@ -40,6 +45,7 @@
 
 @import "KitchenSinkTabViewController.j"
 @import "KitchenSinkToolbarController.j"
+@import "KitchenSinkTabRow.j"
 @import "ButtonsTabViewController.j"
 @import "TextFieldsTabViewController.j"
 @import "SlidersAndIndicatorsTabViewController.j"
@@ -70,6 +76,7 @@ var KitchenSinkSelectedTabKey           = @"KitchenSinkSelectedTab",
     BOOL                            _areControlsEnabled;
     int                             _appearanceChoice;
     CPTabView                       _tabView;
+    KitchenSinkTabRow               _tabRow;
     CPArray                         _tabControllers;
     KitchenSinkToolbarController    _toolbarController;
 }
@@ -138,7 +145,7 @@ var KitchenSinkSelectedTabKey           = @"KitchenSinkSelectedTab",
         bounds = [contentView bounds];
 
     _tabView = [[CPTabView alloc] initWithFrame:bounds];
-    [_tabView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [_tabView setTabViewType:CPNoTabsBezelBorder];
 
     _tabControllers = [
         [[ButtonsTabViewController alloc] init],
@@ -179,12 +186,35 @@ var KitchenSinkSelectedTabKey           = @"KitchenSinkSelectedTab",
         [_tabView selectTabViewItemWithIdentifier:savedIdentifier];
 
     [_tabView setDelegate:self];
-    [contentView addSubview:_tabView];
+
+    _tabRow = [[KitchenSinkTabRow alloc] initWithTabView:_tabView];
+    [self _installTabsInView:contentView];
+}
+
+/*
+    Places the tab view and the tab row in aView, which is the window's content view: the tab
+    view fills it below half the row's height, and the row is centred on the tab view's top edge,
+    above it.
+*/
+- (void)_installTabsInView:(CPView)aView
+{
+    var bounds = [aView bounds],
+        row = [_tabRow control],
+        rowHeight = CGRectGetHeight([row frame]),
+        top = FLOOR(rowHeight / 2.0);
+
+    [_tabView setFrame:CGRectMake(0.0, top, CGRectGetWidth(bounds), CGRectGetHeight(bounds) - top)];
+    [_tabView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [aView addSubview:_tabView];
+
+    [row setFrameOrigin:CGPointMake(FLOOR((CGRectGetWidth(bounds) - CGRectGetWidth([row frame])) / 2.0), 0.0)];
+    [aView addSubview:row];
 }
 
 - (void)tabView:(CPTabView)aTabView didSelectTabViewItem:(CPTabViewItem)anItem
 {
     [[CPUserDefaults standardUserDefaults] setObject:[anItem identifier] forKey:KitchenSinkSelectedTabKey];
+    [_tabRow tabViewDidSelectItem];
 }
 
 - (void)_applyStateToTabs
@@ -208,7 +238,10 @@ var KitchenSinkSelectedTabKey           = @"KitchenSinkSelectedTab",
         newWindow = [[CPWindow alloc] initWithContentRect:frame styleMask:styleMask];
 
     if (_tabView)
+    {
         [_tabView removeFromSuperview];
+        [[_tabRow control] removeFromSuperview];
+    }
 
     [self _configureWindow:newWindow];
 
@@ -222,12 +255,7 @@ var KitchenSinkSelectedTabKey           = @"KitchenSinkSelectedTab",
     [self setWindow:newWindow];
 
     if (_tabView)
-    {
-        var contentView = [newWindow contentView];
-        [_tabView setFrame:[contentView bounds]];
-        [_tabView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
-        [contentView addSubview:_tabView];
-    }
+        [self _installTabsInView:[newWindow contentView]];
 
     [self _applyStateToTabs];
 
