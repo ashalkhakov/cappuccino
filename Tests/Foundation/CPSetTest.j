@@ -2,6 +2,57 @@
 @import <Foundation/CPSet.j>
 
 
+var CPSetTestComparisons = 0;
+
+/* Equal by its value, with a UID of that value: equal instances are one member. */
+@implementation CPSetTestValue : CPObject
+{
+    CPString _value;
+}
+
+- (id)initWithValue:(CPString)aValue
+{
+    if (self = [super init])
+        _value = aValue;
+
+    return self;
+}
+
+- (CPString)value
+{
+    return _value;
+}
+
+- (CPString)UID
+{
+    return @"CPSetTestValue " + _value;
+}
+
+- (BOOL)isEqual:(id)anObject
+{
+    CPSetTestComparisons++;
+
+    return [anObject isKindOfClass:[CPSetTestValue class]] && [anObject value] === _value;
+}
+
+@end
+
+/* Equal by its value, with the UID CPObject gives each instance. */
+
+@implementation CPSetTestComparedByUIDOfCPObject : CPObject
+{
+    CPString _value @accessors(property=value);
+}
+
+- (BOOL)isEqual:(id)anObject
+{
+    CPSetTestComparisons++;
+
+    return [anObject isKindOfClass:[CPSetTestComparedByUIDOfCPObject class]] && [anObject value] === _value;
+}
+
+@end
+
 @implementation CPSetTest : OJTestCase
 {
 }
@@ -444,6 +495,72 @@
         iterations++;
     }
     [self assert:0 equals:iterations message:@"for...of on an empty set should not iterate"];
+}
+
+- (void)testMemberOfAValueClassIsFoundByAnEqualInstance
+{
+    var set = [CPMutableSet set];
+
+    [set addObject:[[CPSetTestValue alloc] initWithValue:@"a"]];
+    [set addObject:[[CPSetTestValue alloc] initWithValue:@"a"]];
+    [set addObject:[[CPSetTestValue alloc] initWithValue:@"b"]];
+
+    [self assert:2 equals:[set count]];
+    [self assertTrue:[set containsObject:[[CPSetTestValue alloc] initWithValue:@"b"]]];
+    [self assertFalse:[set containsObject:[[CPSetTestValue alloc] initWithValue:@"c"]]];
+
+    [set removeObject:[[CPSetTestValue alloc] initWithValue:@"a"]];
+    [self assert:1 equals:[set count]];
+}
+
+- (void)testMemberComparedByValueWithoutAUIDOfItsOwnIsStillFound
+{
+    var set = [CPMutableSet set],
+        first = [[CPSetTestComparedByUIDOfCPObject alloc] init],
+        equal = [[CPSetTestComparedByUIDOfCPObject alloc] init],
+        other = [[CPSetTestComparedByUIDOfCPObject alloc] init];
+
+    [first setValue:@"a"];
+    [equal setValue:@"a"];
+    [other setValue:@"b"];
+
+    [set addObject:first];
+    [set addObject:equal];
+
+    [self assert:1 equals:[set count]];
+    [self assert:first same:[set member:equal]];
+    [self assertFalse:[set containsObject:other]];
+}
+
+- (void)testObjectsWhoseUIDTellsEqualityAreNotComparedWithEveryMember
+{
+    var set = [CPMutableSet set],
+        index;
+
+    CPSetTestComparisons = 0;
+
+    for (index = 0; index < 50; index++)
+        [set addObject:[[CPSetTestValue alloc] initWithValue:@"value " + index]];
+
+    [self assertFalse:[set containsObject:[[CPSetTestValue alloc] initWithValue:@"absent"]]];
+    [self assert:50 equals:[set count]];
+    [self assert:0 equals:CPSetTestComparisons message:@"a value class with a UID of its value is found, or not, by the UID"];
+
+    /* objects compared by identity, strings and numbers among the others */
+    for (index = 0; index < 50; index++)
+    {
+        [set addObject:[[CPObject alloc] init]];
+        [set addObject:@"string " + index];
+        [set addObject:index];
+    }
+
+    [self assertFalse:[set containsObject:[[CPObject alloc] init]]];
+    [self assertFalse:[set containsObject:@"absent"]];
+    [self assertFalse:[set containsObject:1000]];
+    [self assertTrue:[set containsObject:@"string 7"]];
+    [self assertTrue:[set containsObject:7]];
+    [self assert:200 equals:[set count]];
+    [self assert:0 equals:CPSetTestComparisons message:@"nor is anything asked of the members for an object equal only to itself"];
 }
 
 @end
