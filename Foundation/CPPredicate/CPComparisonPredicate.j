@@ -123,7 +123,9 @@
         _right = right;
         _modifier = modifier;
         _type = type;
-        _options = (type != CPMatchesPredicateOperatorType &&
+        _options = (type != CPEqualToPredicateOperatorType &&
+                    type != CPNotEqualToPredicateOperatorType &&
+                    type != CPMatchesPredicateOperatorType &&
                     type != CPLikePredicateOperatorType &&
                     type != CPBeginsWithPredicateOperatorType &&
                     type != CPEndsWithPredicateOperatorType &&
@@ -252,6 +254,8 @@
                                                             break;
         case CPContainsPredicateOperatorType:               operator = "CONTAINS";
                                                             break;
+        case CPBetweenPredicateOperatorType:                operator = "BETWEEN";
+                                                            break;
         case CPCustomSelectorPredicateOperatorType:         operator = CPStringFromSelector(_customSelector);
                                                             break;
     }
@@ -304,8 +308,19 @@
         case CPLessThanOrEqualToPredicateOperatorType:      return ([lhs compare:rhs] != CPOrderedDescending);
         case CPGreaterThanPredicateOperatorType:            return ([lhs compare:rhs] == CPOrderedDescending);
         case CPGreaterThanOrEqualToPredicateOperatorType:   return ([lhs compare:rhs] != CPOrderedAscending);
-        case CPEqualToPredicateOperatorType:                return [lhs isEqual:rhs];
-        case CPNotEqualToPredicateOperatorType:             return (![lhs isEqual:rhs]);
+        case CPEqualToPredicateOperatorType:
+        case CPNotEqualToPredicateOperatorType:             var equal;
+                                                            if (_options && [lhs isKindOfClass:[CPString class]] && [rhs isKindOfClass:[CPString class]])
+                                                            {
+                                                                if (_options & CPCaseInsensitivePredicateOption)
+                                                                    string_compare_options |= CPCaseInsensitiveSearch;
+                                                                if (_options & CPDiacriticInsensitivePredicateOption)
+                                                                    string_compare_options |= CPDiacriticInsensitiveSearch;
+                                                                equal = [lhs compare:rhs options:string_compare_options] == CPOrderedSame;
+                                                            }
+                                                            else
+                                                                equal = [lhs isEqual:rhs];
+                                                            return (_type == CPEqualToPredicateOperatorType) ? equal : !equal;
 
         case CPMatchesPredicateOperatorType:                var commut = (_options & CPCaseInsensitivePredicateOption) ? "gi":"g";
                                                             if (_options & CPDiacriticInsensitivePredicateOption)
@@ -361,7 +376,7 @@
         case CPBetweenPredicateOperatorType:                if ([rhs count] < 2)
                                                                 [CPException raise:CPInvalidArgumentException reason:@"The right hand side for a BETWEEN operator must contain 2 objects"];
 
-                                                            return ([lhs compare:rhs[0]] == CPOrderedDescending && [lhs compare:rhs[1]] == CPOrderedAscending);
+                                                            return ([lhs compare:rhs[0]] != CPOrderedAscending && [lhs compare:rhs[1]] != CPOrderedDescending);
 
         default:                                            return NO;
     }

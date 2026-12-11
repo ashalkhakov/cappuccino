@@ -603,6 +603,53 @@
     [self assertTrue:([filtered count] == 2) message:@"Count should be 2 and is " + [filtered count]];
 }
 
+- (void)testCollectionOperatorInAKeyPath
+{
+    var object = @{ @"children": [@"a", @"b"], @"ages": [3, 4] },
+        predicate = [CPPredicate predicateWithFormat:@"children.@count == 2"];
+
+    [self assert:@"children.@count == 2" equals:[predicate predicateFormat]];
+    [self assertTrue:[predicate evaluateWithObject:object] message:"Predicate " + predicate + " should evaluate to TRUE"];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"children.@count > 1"] evaluateWithObject:object]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"SUBQUERY(ages, $x, $x > 3).@count == 1"] evaluateWithObject:object]];
+}
+
+- (void)testBetweenIncludesItsBounds
+{
+    var predicate = [CPPredicate predicateWithFormat:@"SELF BETWEEN {18, 30}"];
+
+    [self assert:@"SELF BETWEEN {18,30}" equals:[predicate predicateFormat]];
+    [self assertTrue:[predicate evaluateWithObject:18]];
+    [self assertTrue:[predicate evaluateWithObject:30]];
+    [self assertTrue:[predicate evaluateWithObject:20]];
+    [self assertFalse:[predicate evaluateWithObject:17]];
+    [self assertFalse:[predicate evaluateWithObject:31]];
+}
+
+- (void)testEqualityWithStringOptions
+{
+    var predicate = [CPPredicate predicateWithFormat:@"SELF ==[c] 'ANN'"];
+
+    [self assert:@"SELF ==[c] \"ANN\"" equals:[predicate predicateFormat]];
+    [self assertTrue:[predicate evaluateWithObject:@"Ann"]];
+    [self assertFalse:[predicate evaluateWithObject:@"Bob"]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"SELF == 'ANN'"] evaluateWithObject:@"Ann"]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"SELF !=[c] 'ANN'"] evaluateWithObject:@"Ann"]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"SELF !=[c] 'ANN'"] evaluateWithObject:@"Bob"]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"SELF ==[c] 5"] evaluateWithObject:@"5"]];
+}
+
+- (void)testExpressionWithFormat
+{
+    var object = @{ @"name": @"Ann", @"ages": [3, 4] };
+
+    [self assert:@"Ann" equals:[[CPExpression expressionWithFormat:@"name"] expressionValueWithObject:object context:nil]];
+    [self assert:5 equals:[[CPExpression expressionWithFormat:@"2 + 3"] expressionValueWithObject:nil context:nil]];
+    [self assert:7 equals:[[CPExpression expressionWithFormat:@"sum:(%K)", @"ages"] expressionValueWithObject:object context:nil]];
+    [self assert:@"x" equals:[[CPExpression expressionWithFormat:@"%@" argumentArray:[@"x"]] expressionValueWithObject:nil context:nil]];
+    [self assertThrows:function() { [CPExpression expressionWithFormat:@"name ==" ]; }];
+}
+
 - (void)testTruepredicate
 {
     var data = [1, 2, 3],
