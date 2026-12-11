@@ -619,6 +619,47 @@
     [self assertThrows:function () { [@"Objective-J" compare:[CPNull null]] }];
 }
 
+- (void)testCompareNumerically
+{
+    // Each as -[NSString compare:options:] answers with NSNumericSearch.
+    var cases = [
+            [@"10.0", @"4.01", CPOrderedDescending],
+            [@"Foo2.txt", @"Foo25.txt", CPOrderedAscending],
+            [@"Foo25.txt", @"Foo7.txt", CPOrderedDescending],
+            [@"007", @"7", CPOrderedSame],
+            [@"7", @"007", CPOrderedSame],
+            [@"a007b", @"a7b", CPOrderedSame],
+            [@"a007b", @"a7c", CPOrderedAscending],
+            [@"a01b", @"a1a", CPOrderedDescending],
+            [@"abc", @"abd", CPOrderedAscending],
+            [@"a1", @"a", CPOrderedDescending],
+            [@"a", @"1", CPOrderedDescending],
+            [@"12", @"12", CPOrderedSame],
+            [@"1.5", @"1.10", CPOrderedAscending],
+            [@"99999999999999999999999", @"100000000000000000000000", CPOrderedAscending],
+            [@"x2y3", @"x2y10", CPOrderedAscending],
+            [@"-5", @"-10", CPOrderedAscending],
+            [@"", @"1", CPOrderedAscending],
+            [@"2a", @"10", CPOrderedAscending],
+            [@"a2", @"a 10", CPOrderedDescending],
+            [@"01", @"1a", CPOrderedAscending]
+        ];
+
+    for (var i = 0; i < cases.length; i++)
+        [self assert:cases[i][2] equals:[cases[i][0] compare:cases[i][1] options:CPNumericSearch] message:cases[i][0] + @" and " + cases[i][1]];
+
+    // Without the option, as the characters are.
+    [self assert:CPOrderedAscending equals:[@"10.0" compare:@"4.01"]];
+    [self assert:CPOrderedAscending equals:[@"10.0" compare:@"4.01" options:CPCaseInsensitiveSearch]];
+
+    // With the others.
+    [self assert:CPOrderedDescending equals:[@"file10" compare:@"FILE9" options:CPNumericSearch | CPCaseInsensitiveSearch]];
+    [self assert:CPOrderedAscending equals:[@"FILE9" compare:@"file10" options:CPNumericSearch | CPCaseInsensitiveSearch]];
+    [self assert:CPOrderedDescending equals:[@"FILE9" compare:@"file10" options:CPCaseInsensitiveSearch]];
+    [self assert:CPOrderedAscending equals:[@"r\u00e92" compare:@"re10" options:CPNumericSearch | CPDiacriticInsensitiveSearch]];
+    [self assert:CPOrderedDescending equals:[@"x10y" compare:@"x9z" options:CPNumericSearch range:CPMakeRange(0, 3)]];
+}
+
 - (void)testStripDiacritics
 {
     [self assert:[@"áa ée íi óo úu" stripDiacritics]  equals:@"aa ee ii oo uu"];

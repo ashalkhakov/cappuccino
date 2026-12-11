@@ -518,6 +518,70 @@ var CPStringUIDs = new CFMutableDictionary(),
 // This is for speed
 var CPStringNull = [CPNull null];
 
+/*
+    Compares two strings as CPNumericSearch asks: a run of digits in one against a run of digits
+    in the other by the numbers they write, whatever their length and their leading zeros, and
+    every other character by itself.
+*/
+var CPStringCompareNumerically = function(/*String*/ lhs, /*String*/ rhs)
+{
+    var lhsLength = lhs.length,
+        rhsLength = rhs.length,
+        lhsIndex = 0,
+        rhsIndex = 0;
+
+    while (lhsIndex < lhsLength && rhsIndex < rhsLength)
+    {
+        var lhsCode = lhs.charCodeAt(lhsIndex),
+            rhsCode = rhs.charCodeAt(rhsIndex);
+
+        // 48 is "0" and 57 "9".
+        if (lhsCode >= 48 && lhsCode <= 57 && rhsCode >= 48 && rhsCode <= 57)
+        {
+            var lhsStart = lhsIndex,
+                rhsStart = rhsIndex;
+
+            while (lhsIndex < lhsLength && lhs.charCodeAt(lhsIndex) >= 48 && lhs.charCodeAt(lhsIndex) <= 57)
+                ++lhsIndex;
+
+            while (rhsIndex < rhsLength && rhs.charCodeAt(rhsIndex) >= 48 && rhs.charCodeAt(rhsIndex) <= 57)
+                ++rhsIndex;
+
+            while (lhsStart < lhsIndex - 1 && lhs.charCodeAt(lhsStart) === 48)
+                ++lhsStart;
+
+            while (rhsStart < rhsIndex - 1 && rhs.charCodeAt(rhsStart) === 48)
+                ++rhsStart;
+
+            // Without leading zeros the longer run is the greater number, and of two as long the one that sorts last.
+            var lhsDigits = lhs.substring(lhsStart, lhsIndex),
+                rhsDigits = rhs.substring(rhsStart, rhsIndex);
+
+            if (lhsDigits.length !== rhsDigits.length)
+                return lhsDigits.length < rhsDigits.length ? CPOrderedAscending : CPOrderedDescending;
+
+            if (lhsDigits !== rhsDigits)
+                return lhsDigits < rhsDigits ? CPOrderedAscending : CPOrderedDescending;
+        }
+        else
+        {
+            if (lhsCode !== rhsCode)
+                return lhsCode < rhsCode ? CPOrderedAscending : CPOrderedDescending;
+
+            ++lhsIndex;
+            ++rhsIndex;
+        }
+    }
+
+    if (lhsIndex < lhsLength)
+        return CPOrderedDescending;
+
+    if (rhsIndex < rhsLength)
+        return CPOrderedAscending;
+
+    return CPOrderedSame;
+};
+
 /*!
     Compares the receiver to the specified string, using options.
     @param aString the string with which to compare
@@ -546,6 +610,9 @@ var CPStringNull = [CPNull null];
         lhs = lhs.stripDiacritics();
         rhs = rhs.stripDiacritics();
     }
+
+    if (aMask & CPNumericSearch)
+        return CPStringCompareNumerically(lhs, rhs);
 
     if (lhs < rhs)
         return CPOrderedAscending;
