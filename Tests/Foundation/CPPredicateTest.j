@@ -603,6 +603,17 @@
     [self assertTrue:([filtered count] == 2) message:@"Count should be 2 and is " + [filtered count]];
 }
 
+- (void)testCollectionOperatorInAKeyPath
+{
+    var object = @{ @"children": [@"a", @"b"], @"ages": [3, 4] },
+        predicate = [CPPredicate predicateWithFormat:@"children.@count == 2"];
+
+    [self assert:@"children.@count == 2" equals:[predicate predicateFormat]];
+    [self assertTrue:[predicate evaluateWithObject:object] message:"Predicate " + predicate + " should evaluate to TRUE"];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"children.@count > 1"] evaluateWithObject:object]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"SUBQUERY(ages, $x, $x > 3).@count == 1"] evaluateWithObject:object]];
+}
+
 - (void)testTruepredicate
 {
     var data = [1, 2, 3],

@@ -761,7 +761,7 @@
         if (![e keyPath])
             CPRaiseParseError(self, @"expression");
 
-        return [CPExpression expressionForKeyPath:[e keyPath] + "@"];
+        return [CPExpression expressionForKeyPath:"@" + [e keyPath]];
     }
 
     if ([self scanString:@"SUBQUERY" intoString:NULL])
