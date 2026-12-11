@@ -121,4 +121,82 @@
     [self assertTrue:[[CPData dataWithRawString:@"abc"] isEqual:[CPData dataWithBytes:[97, 98, 99]]]];
 }
 
+- (void)testEmptyData
+{
+    var makers = [
+            function() { return [CPData data]; },
+            function() { return [[CPData alloc] init]; },
+            function() { return [CPData dataWithBase64:@""]; },
+            function() { return [CPData dataWithRawString:@""]; },
+            function() { return [CPData dataWithBytes:[]]; }
+        ];
+
+    for (var i = 0; i < makers.length; i++)
+    {
+        var message = @"empty data " + i;
+
+        [self assert:0 equals:[makers[i]() length] message:message];
+        [self assert:@"" equals:[makers[i]() rawString] message:message];
+        [self assert:[] equals:[makers[i]() bytes] message:message];
+        [self assert:@"" equals:[makers[i]() base64] message:message];
+
+        // And one after the other, of the same data.
+        var data = makers[i]();
+
+        [self assert:@"" equals:[data base64] message:message];
+        [self assert:[] equals:[data bytes] message:message];
+        [self assert:@"" equals:[data rawString] message:message];
+        [self assert:0 equals:[data length] message:message];
+    }
+}
+
+- (void)testFalsyJSONObjects
+{
+    [self assert:@"0" equals:[[CPData dataWithJSONObject:0] rawString]];
+    [self assert:@"false" equals:[[CPData dataWithJSONObject:false] rawString]];
+    [self assert:@"\"\"" equals:[[CPData dataWithJSONObject:@""] rawString]];
+}
+
+- (void)testSettingContentsReplacesEarlierContents
+{
+    var data = [CPData dataWithJSONObject:{ one: 1 }];
+
+    [self assert:@"{\"one\":1}" equals:[data rawString]];
+
+    [data setRawString:@"[2]"];
+
+    [self assert:@"[2]" equals:[data rawString]];
+    [self assert:[2] equals:[data JSONObject] message:@"the JSON object is the new string's"];
+    [self assert:[91, 50, 93] equals:[data bytes]];
+    [self assert:@"WzJd" equals:[data base64]];
+
+    [data setJSONObject:{ three: 3 }];
+
+    [self assert:@"{\"three\":3}" equals:[data rawString] message:@"the string is the new JSON object's"];
+    [self assert:[data rawString].length equals:[[data bytes] count] message:@"the bytes are the new JSON object's"];
+
+    [data setPlistObject:@"Hello World"];
+
+    [self assert:@"280NPLIST;1.0;S;11;Hello World" equals:[data rawString] message:@"the string is the new property list's"];
+}
+
+- (void)testAskingBytesAndBase64KeepsContents
+{
+    // What a string holds beyond a byte a character is not in its base64 form: asking for it must not replace the string.
+    var string = @"caf\u00e9 \u20ac",
+        data = [CPData dataWithRawString:string];
+
+    [data bytes];
+    [data base64];
+
+    [self assert:string equals:[data rawString]];
+
+    data = [CPData dataWithPlistObject:[1, 2]];
+
+    [data base64];
+    [data bytes];
+
+    [self assert:[1, 2] equals:[data plistObject]];
+}
+
 @end
