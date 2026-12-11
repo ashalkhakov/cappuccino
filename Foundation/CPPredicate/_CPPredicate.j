@@ -888,7 +888,11 @@
             var right = [self parseSimpleExpression],
                 expressionType = [right expressionType];
 
-            if (expressionType == CPKeyPathExpressionType)
+            // A key path goes on from where the one before it started: a.b.c is the key path "a.b.c" of the
+            // evaluated object and $v.a.b the key path "a.b" of the variable, not a key path of a key path.
+            if (expressionType == CPKeyPathExpressionType && [left expressionType] == CPKeyPathExpressionType)
+                left = [[_CPKeyPathExpression alloc] initWithOperand:[left operand] andKeyPath:[left keyPath] + "." + [right keyPath]];
+            else if (expressionType == CPKeyPathExpressionType)
                 left = [[_CPKeyPathExpression alloc] initWithOperand:left andKeyPath:[right keyPath]];
             else if (expressionType == CPVariableExpressionType)
                 left = [CPExpression expressionForFunction:left selectorName:@"valueForKey:" arguments:[right]];
