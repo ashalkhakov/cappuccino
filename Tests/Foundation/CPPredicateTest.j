@@ -487,6 +487,43 @@
     [self assert:[@"Kid1", @"Kid2"] equals:[archived expressionValueWithObject:dict context:nil]];
 }
 
+- (void)testMatchesTheWholeString
+{
+    // Each as [[NSPredicate predicateWithFormat:@"SELF MATCHES %@", pattern] evaluateWithObject:string] answers,
+    // and with MATCHES[c].
+    var cases = [
+            [@"hello world", @"hello", NO, NO],
+            [@"hello world", @"hello.*", YES, YES],
+            [@"hello world", @".*world", YES, YES],
+            [@"hello", @"hello", YES, YES],
+            [@"hello", @"hell", NO, NO],
+            [@"hello", @"ello", NO, NO],
+            [@"hello", @"h.*o", YES, YES],
+            [@"hello", @"a|hello", YES, YES],
+            [@"hello", @"hel|lo", NO, NO],
+            [@"HELLO", @"hello", NO, YES],
+            [@"abc", @"", NO, NO],
+            [@"abc", @"^abc$", YES, YES],
+            [@"abc", @"^ab", NO, NO],
+            [@"a\nb", @"a.b", YES, YES]
+        ];
+
+    for (var i = 0; i < cases.length; i++)
+    {
+        var message = @"'" + cases[i][0] + @"' MATCHES '" + cases[i][1] + @"'";
+
+        [self assert:cases[i][2] equals:[[CPPredicate predicateWithFormat:@"SELF MATCHES %@", cases[i][1]] evaluateWithObject:cases[i][0]] message:message];
+        [self assert:cases[i][3] equals:[[CPPredicate predicateWithFormat:@"SELF MATCHES[c] %@", cases[i][1]] evaluateWithObject:cases[i][0]] message:message + @" [c]"];
+    }
+
+    // The same predicate evaluated again answers the same.
+    var predicate = [CPPredicate predicateWithFormat:@"SELF MATCHES 'a+'"];
+
+    [self assertTrue:[predicate evaluateWithObject:@"aaa"]];
+    [self assertTrue:[predicate evaluateWithObject:@"aaa"]];
+    [self assert:[@"a", @"aa"] equals:[[@"a", @"ab", @"aa", @"ba"] filteredArrayUsingPredicate:predicate]];
+}
+
 - (void)testCustomSelectorPredicateParsing
 {
     var predicate = [CPPredicate predicateWithFormat:@"SELF isKindOfClass: %@", [CPArray class]];
