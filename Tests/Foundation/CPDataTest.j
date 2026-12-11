@@ -103,4 +103,22 @@
     [self assert:base64 equals:[data base64]];
 }
 
+- (void)testIsEqualToData
+{
+    var data = [CPData dataWithBytes:[1, 2, 255]],
+        same = [CPData dataWithBytes:[1, 2, 255]],
+        other = [CPData dataWithBytes:[1, 2, 254]];
+
+    [self assertTrue:[data isEqualToData:same]];
+    [self assertFalse:[data isEqualToData:other]];
+    [self assertFalse:[data isEqualToData:nil]];
+
+    // Equal data are equal objects, so a collection finds one by another.
+    [self assertTrue:[data isEqual:same]];
+    [self assertFalse:[data isEqual:other]];
+    [self assertFalse:[data isEqual:@"\u0001\u0002\u00ff"]];
+    [self assert:@{ @"hash": data } equals:@{ @"hash": same }];
+    [self assertTrue:[[CPData dataWithRawString:@"abc"] isEqual:[CPData dataWithBytes:[97, 98, 99]]]];
+}
+
 @end

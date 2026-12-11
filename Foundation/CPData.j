@@ -151,6 +151,28 @@
     return [[self rawString] length];
 }
 
+/*!
+    Returns \c YES if \c aData holds the same bytes as the receiver.
+*/
+- (BOOL)isEqualToData:(CPData)aData
+{
+    if (aData === self)
+        return YES;
+
+    if (!aData)
+        return NO;
+
+    return [self rawString] === [aData rawString];
+}
+
+- (BOOL)isEqual:(id)anObject
+{
+    if (anObject === self)
+        return YES;
+
+    return [anObject isKindOfClass:[CPData class]] && [self isEqualToData:anObject];
+}
+
 - (CPString)description
 {
     return self.toString();
