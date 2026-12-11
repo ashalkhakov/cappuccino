@@ -67,6 +67,50 @@ URL
 */
 @end
 
+// The strings Foundation has for HTTP status codes.
+var CPHTTPURLResponseStatusStrings = {
+        100: @"continue",
+        101: @"switching protocols",
+        200: @"no error",
+        201: @"created",
+        202: @"accepted",
+        203: @"non-authoritative information",
+        204: @"no content",
+        205: @"reset content",
+        206: @"partial content",
+        300: @"multiple choices",
+        301: @"moved permanently",
+        302: @"found",
+        303: @"see other",
+        304: @"not modified",
+        305: @"needs proxy",
+        307: @"temporarily redirected",
+        400: @"bad request",
+        401: @"unauthorized",
+        402: @"payment required",
+        403: @"forbidden",
+        404: @"not found",
+        405: @"method not allowed",
+        406: @"unacceptable",
+        407: @"proxy authentication required",
+        408: @"request timed out",
+        409: @"conflict",
+        410: @"no longer exists",
+        411: @"length required",
+        412: @"precondition failed",
+        413: @"request too large",
+        414: @"requested URL too long",
+        415: @"unsupported media type",
+        416: @"requested range not satisfiable",
+        417: @"expectation failed",
+        500: @"internal server error",
+        501: @"unimplemented",
+        502: @"bad gateway",
+        503: @"service unavailable",
+        504: @"gateway timed out",
+        505: @"unsupported version"
+    };
+
 /*!
     Represents the response to an http request.
 */
@@ -96,6 +140,34 @@ URL
     }
 
     return r;
+}
+
+/*!
+    Returns a string for an HTTP status code: the status's own ("not found" for 404) or,
+    for a status that has none, its class's ("client error" for 418).
+    @param aStatusCode the HTTP status code
+    @return the string for the status code
+*/
++ (CPString)localizedStringForStatusCode:(int)aStatusCode
+{
+    var string = CPHTTPURLResponseStatusStrings[aStatusCode];
+
+    if (string !== undefined)
+        return string;
+
+    if (aStatusCode >= 100 && aStatusCode < 200)
+        return @"informational";
+
+    if (aStatusCode >= 200 && aStatusCode < 300)
+        return @"success";
+
+    if (aStatusCode >= 300 && aStatusCode < 400)
+        return @"redirected";
+
+    if (aStatusCode >= 400 && aStatusCode < 500)
+        return @"client error";
+
+    return @"server error";
 }
 
 /* @ignore */
