@@ -434,6 +434,59 @@
     [self assertTrue:[predicate evaluateWithObject:dict] message:"Predicate " + predicate + " should evaluate to TRUE"];
 }
 
+- (void)testVariableInFormatIsItsName
+{
+    var predicate = [CPPredicate predicateWithFormat:@"$s == 1"],
+        variable = [[predicate leftExpression] variable];
+
+    [self assert:CPVariableExpressionType equals:[[predicate leftExpression] expressionType]];
+    [self assertTrue:variable === @"s" message:@"-variable should be the string \"s\", was " + variable + @" (" + typeof variable + @")"];
+    [self assert:[CPExpression expressionForVariable:@"s"] equals:[predicate leftExpression]];
+    [self assert:@"$s == 1" equals:[predicate predicateFormat]];
+
+    [self assertTrue:[predicate evaluateWithObject:nil substitutionVariables:@{ @"s": 1 }]];
+    [self assertFalse:[predicate evaluateWithObject:nil substitutionVariables:@{ @"s": 2 }]];
+
+    predicate = [CPPredicate predicateWithFormat:@"$first_Name2 == name"];
+    variable = [[predicate leftExpression] variable];
+    [self assertTrue:variable === @"first_Name2" message:@"-variable should be the string \"first_Name2\", was " + variable];
+    [self assertTrue:[predicate evaluateWithObject:@{ @"name": @"John" } substitutionVariables:@{ @"first_Name2": @"John" }]];
+
+    // A variable in a key path.
+    predicate = [CPPredicate predicateWithFormat:@"$person.Name == 'John'"];
+    [self assertTrue:[predicate evaluateWithObject:nil substitutionVariables:@{ @"person": [dict objectForKey:@"Record1"] }]];
+    [self assertFalse:[predicate evaluateWithObject:nil substitutionVariables:@{ @"person": [dict objectForKey:@"Record2"] }]];
+
+    predicate = [[CPPredicate predicateWithFormat:@"Record1.Name == $name"] predicateWithSubstitutionVariables:@{ @"name": @"John" }];
+    [self assertTrue:[predicate evaluateWithObject:dict]];
+
+    [self assertNull:[CPPredicate predicateWithFormat:@"$ == 1"] message:@"a $ without a name is not a variable"];
+}
+
+- (void)testSubqueryVariableInFormatIsItsName
+{
+    var predicate = [CPPredicate predicateWithFormat:@"SUBQUERY(Record1.Children, $x, $x BEGINSWITH 'Kid')[SIZE] = 2"],
+        subquery = [[[predicate leftExpression] arguments] objectAtIndex:0],
+        variable = [subquery variable];
+
+    [self assert:CPSubqueryExpressionType equals:[subquery expressionType]];
+    [self assertTrue:variable === @"x" message:@"-variable should be the string \"x\", was " + variable + @" (" + typeof variable + @")"];
+    [self assert:@"SUBQUERY(Record1.Children, $x, $x BEGINSWITH \"Kid\")" equals:[subquery predicateFormat]];
+    [self assertTrue:[predicate evaluateWithObject:dict]];
+
+    var made = [CPExpression expressionForSubquery:[subquery collection] usingIteratorVariable:@"x" predicate:[CPPredicate predicateWithFormat:@"$x BEGINSWITH 'Kid'"]];
+
+    [self assertTrue:[made variable] === @"x"];
+    [self assert:made equals:subquery];
+    [self assert:[@"Kid1", @"Kid2"] equals:[made expressionValueWithObject:dict context:nil]];
+
+    var archived = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:subquery]];
+
+    [self assert:subquery equals:archived];
+    [self assertTrue:[archived variable] === @"x"];
+    [self assert:[@"Kid1", @"Kid2"] equals:[archived expressionValueWithObject:dict context:nil]];
+}
+
 - (void)testCustomSelectorPredicateParsing
 {
     var predicate = [CPPredicate predicateWithFormat:@"SELF isKindOfClass: %@", [CPArray class]];

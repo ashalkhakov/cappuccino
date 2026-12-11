@@ -87,6 +87,11 @@ var CPVariableKey = @"CPVariable";
 - (id)initWithCoder:(CPCoder)coder
 {
     var variable = [coder decodeObjectForKey:CPVariableKey];
+
+    // An archive made when a format's variable was read into a key path expression.
+    if ([variable isKindOfClass:[CPExpression class]])
+        variable = [variable keyPath];
+
     return [self initWithVariable:variable];
 }
 
