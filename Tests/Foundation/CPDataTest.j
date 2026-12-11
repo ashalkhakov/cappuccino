@@ -103,4 +103,40 @@
     [self assert:base64 equals:[data base64]];
 }
 
+- (void)testEmptyData
+{
+    var makers = [
+            function() { return [CPData data]; },
+            function() { return [[CPData alloc] init]; },
+            function() { return [CPData dataWithBase64:@""]; },
+            function() { return [CPData dataWithRawString:@""]; },
+            function() { return [CPData dataWithBytes:[]]; }
+        ];
+
+    for (var i = 0; i < makers.length; i++)
+    {
+        var message = @"empty data " + i;
+
+        [self assert:0 equals:[makers[i]() length] message:message];
+        [self assert:@"" equals:[makers[i]() rawString] message:message];
+        [self assert:[] equals:[makers[i]() bytes] message:message];
+        [self assert:@"" equals:[makers[i]() base64] message:message];
+
+        // And one after the other, of the same data.
+        var data = makers[i]();
+
+        [self assert:@"" equals:[data base64] message:message];
+        [self assert:[] equals:[data bytes] message:message];
+        [self assert:@"" equals:[data rawString] message:message];
+        [self assert:0 equals:[data length] message:message];
+    }
+}
+
+- (void)testFalsyJSONObjects
+{
+    [self assert:@"0" equals:[[CPData dataWithJSONObject:0] rawString]];
+    [self assert:@"false" equals:[[CPData dataWithJSONObject:false] rawString]];
+    [self assert:@"\"\"" equals:[[CPData dataWithJSONObject:@""] rawString]];
+}
+
 @end

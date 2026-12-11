@@ -61,20 +61,22 @@ CFData.prototype.rawString = function()
 {
     if (this._rawString === NULL)
     {
-        if (this._propertyList)
+        // Contents are told from no contents by null: an empty base64 string, 0 and false are contents.
+        if (this._propertyList != NULL)
             this._rawString = CFPropertyList.stringFromPropertyList(this._propertyList, this._propertyListFormat);
 
-        else if (this._JSONObject)
+        else if (this._JSONObject != NULL)
             this._rawString = JSON.stringify(this._JSONObject);
 
-        else if (this._bytes)
+        else if (this._bytes != NULL)
             this._rawString = CFData.bytesToString(this._bytes);
 
-        else if (this._base64)
+        else if (this._base64 != NULL)
             this._rawString = CFData.decodeBase64ToString(this._base64, true);
 
+        // Data nothing was put in is empty data.
         else
-            throw new Error("Can't convert data to string.");
+            this._rawString = "";
     }
 
     return this._rawString;
@@ -96,7 +98,7 @@ CFData.prototype.base64 = function()
     if (this._base64 === NULL)
     {
         var base64;
-        if (this._bytes)
+        if (this._bytes != NULL)
             base64 = CFData.encodeBase64Array(this._bytes);
         else
             base64 = CFData.encodeBase64String(this.rawString());
