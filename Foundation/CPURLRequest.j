@@ -49,7 +49,7 @@ CPURLRequestReturnCacheDataDontLoad = 3;
     BOOL                        _withCredentials    @accessors(property=withCredentials);
 
     CPDictionary                _HTTPHeaderFields   @accessors(readonly, getter=allHTTPHeaderFields);
-    CPTimeInterval              _timeoutInterval    @accessors(readonly, getter=timeoutInterval);
+    CPTimeInterval              _timeoutInterval    @accessors(property=timeoutInterval);
     CPURLRequestCachePolicy     _cachePolicy        @accessors(readonly, getter=cachePolicy);
 }
 
@@ -152,12 +152,15 @@ CPURLRequestReturnCacheDataDontLoad = 3;
 
 /*!
     Sets the value for the specified header field.
-    @param aValue the value for the header field
+    @param aValue the value for the header field, or nil to remove the header field
     @param aField the header field
 */
 - (void)setValue:(CPString)aValue forHTTPHeaderField:(CPString)aField
 {
-    [_HTTPHeaderFields setObject:aValue forKey:aField];
+    if (aValue === nil || aValue === undefined)
+        [_HTTPHeaderFields removeObjectForKey:aField];
+    else
+        [_HTTPHeaderFields setObject:aValue forKey:aField];
 }
 
 /*
@@ -200,11 +203,11 @@ CPURLRequestReturnCacheDataDontLoad = 3;
 
 - (id)copy
 {
-    var request = [[CPURLRequest alloc] initWithURL:[self URL]];
+    var request = [[CPURLRequest alloc] initWithURL:[self URL] cachePolicy:[self cachePolicy] timeoutInterval:[self timeoutInterval]];
     [request setHTTPBody:[self HTTPBody]];
     [request setHTTPMethod:[self HTTPMethod]];
     [request setWithCredentials:[self withCredentials]];
-    request._HTTPHeaderFields = [self allHTTPHeaderFields];
+    request._HTTPHeaderFields = [[self allHTTPHeaderFields] mutableCopy];
 
     return request;
 }
