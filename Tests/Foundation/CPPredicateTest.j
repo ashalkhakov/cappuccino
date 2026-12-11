@@ -667,6 +667,22 @@
     [self assertTrue:[result isEqual:data] message:"[1, 2, 3] filtered with '" + [ctpred description] + "' should return [1, 2, 3]"];
 }
 
+- (void)testSubqueryReadsTheObjectItIsEvaluatedWith
+{
+    var object = @{ @"name": @"outer", @"kids": [@{ @"name": @"outer", @"n": 1 }, @{ @"name": @"other", @"n": 2 }] };
+
+    // A key path that does not start with the variable is the outer object's.
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"SUBQUERY(kids, $k, $k.name == name)[SIZE] == 1"] evaluateWithObject:object]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"SUBQUERY(kids, $k, n == 1)[SIZE] == 0"] evaluateWithObject:object]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"SUBQUERY(kids, $k, SELF.name == 'outer')[SIZE] == 2"] evaluateWithObject:object]];
+
+    // A variable the caller gave is still there, and the caller's dictionary is left as it was.
+    var variables = @{ @"MIN": 1 };
+
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"SUBQUERY(kids, $k, $k.n > $MIN)[SIZE] == 1"] evaluateWithObject:object substitutionVariables:variables]];
+    [self assert:1 equals:[variables count]];
+}
+
 - (void)testConstantValueExpressionWithBooleanValueIsBoolean
 {
     var right = [[CPPredicate predicateWithFormat:@"k = YES"] rightExpression];

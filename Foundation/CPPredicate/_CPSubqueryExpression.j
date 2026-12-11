@@ -56,15 +56,15 @@
     var collection = [_collection expressionValueWithObject:object context:aContext],
         result = [CPArray array],
         variable = [self variable],
-        context = aContext || @{};
+        context = aContext ? [aContext mutableCopy] : @{};
 
-    if ([context objectForKey:variable] == nil)
-        [context setObject:[CPExpression expressionForEvaluatedObject] forKey:variable];
-
-    [collection enumerateObjectsUsingBlock:function(exp, idx, stop)
+    // As in Cocoa, a key path that does not start with the variable is the evaluated object's.
+    [collection enumerateObjectsUsingBlock:function(element, idx, stop)
     {
-        if ([_subpredicate evaluateWithObject:exp substitutionVariables:context])
-            [result addObject:exp];
+        [context setObject:[CPExpression expressionForConstantValue:element] forKey:variable];
+
+        if ([_subpredicate evaluateWithObject:object substitutionVariables:context])
+            [result addObject:element];
     }];
 
     return result;
