@@ -432,7 +432,12 @@ var CPStringUIDs = new CFMutableDictionary(),
 
 - (CPString)stringByReplacingOccurrencesOfString:(CPString)target withString:(CPString)replacement
 {
-    return self.replace(new RegExp([target stringByEscapingRegexControlCharacters], "g"), replacement);
+    // Nothing is found of an empty string.
+    if (!target.length)
+        return self;
+
+    // Split and joined, not replace(): in a replacement replace() reads $&, $1, $$ and the like.
+    return self.split(target).join(replacement);
 }
 
 /*
@@ -446,6 +451,10 @@ var CPStringUIDs = new CFMutableDictionary(),
 
 - (CPString)stringByReplacingOccurrencesOfString:(CPString)target withString:(CPString)replacement options:(int)options range:(CPRange)searchRange
 {
+    // Nothing is found of an empty string.
+    if (!target.length)
+        return self;
+
     var start = self.substring(0, searchRange.location),
         stringSegmentToSearch = self.substr(searchRange.location, searchRange.length),
         end = self.substring(searchRange.location + searchRange.length, self.length),
@@ -457,7 +466,11 @@ var CPStringUIDs = new CFMutableDictionary(),
     else
         regExp = new RegExp(target, "g");
 
-    return start + '' + stringSegmentToSearch.replace(regExp, replacement) + '' + end;
+    // A function, not the string: in a replacement string replace() reads $&, $1, $$ and the like.
+    return start + '' + stringSegmentToSearch.replace(regExp, function()
+    {
+        return replacement;
+    }) + '' + end;
 }
 
 /*

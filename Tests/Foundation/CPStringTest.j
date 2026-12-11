@@ -22,6 +22,34 @@
     [self assert:result equals:"BAR {foo}"];
 }
 
+- (void)testStringByReplacingWithReplacementPatterns
+{
+    // What String.prototype.replace reads in a replacement ($&, $1, $$, $`, $') is text here.
+    [self assert:@"[$&] b [$&]" equals:[@"a b a" stringByReplacingOccurrencesOfString:@"a" withString:@"[$&]"]];
+    [self assert:@"$1$$ b $1$$" equals:[@"a b a" stringByReplacingOccurrencesOfString:@"a" withString:@"$1$$"]];
+    [self assert:@"a$`b" equals:[@"a.b" stringByReplacingOccurrencesOfString:@"." withString:@"$`"]];
+    [self assert:@"a $' d" equals:[@"a (c) d" stringByReplacingOccurrencesOfString:@"(c)" withString:@"$'"]];
+
+    [self assert:@"A $& $& $&" equals:[@"A a A a" stringByReplacingOccurrencesOfString:@"a" withString:@"$&" options:CPCaseInsensitiveSearch range:CPMakeRange(2, 5)]];
+}
+
+- (void)testStringByReplacingTargetIsNotAPattern
+{
+    [self assert:@"aXb axb" equals:[@"a.b axb" stringByReplacingOccurrencesOfString:@"." withString:@"X"]];
+    [self assert:@"a+b X [d] ^$ \\ | ? * {1}" equals:[@"a+b (c) [d] ^$ \\ | ? * {1}" stringByReplacingOccurrencesOfString:@"(c)" withString:@"X"]];
+    [self assert:@"X (c) [d]" equals:[@"a+b (c) [d]" stringByReplacingOccurrencesOfString:@"a+b" withString:@"X"]];
+    [self assert:@"a+b (c) X" equals:[@"a+b (c) [d]" stringByReplacingOccurrencesOfString:@"[d]" withString:@"X"]];
+    [self assert:@"aXb" equals:[@"a\\b" stringByReplacingOccurrencesOfString:@"\\" withString:@"X"]];
+    [self assert:@"X X" equals:[@"^$ ^$" stringByReplacingOccurrencesOfString:@"^$" withString:@"X"]];
+    [self assert:@"aXb" equals:[@"a-/b" stringByReplacingOccurrencesOfString:@"-/" withString:@"X"]];
+}
+
+- (void)testStringByReplacingEmptyTarget
+{
+    [self assert:@"abc" equals:[@"abc" stringByReplacingOccurrencesOfString:@"" withString:@"X"]];
+    [self assert:@"abc" equals:[@"abc" stringByReplacingOccurrencesOfString:@"" withString:@"X" options:0 range:CPMakeRange(0, 3)]];
+}
+
 - (void)testStringByAppendingFormat
 {
     var format = @"%d X %d = %d",
