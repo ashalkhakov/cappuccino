@@ -4,6 +4,27 @@
 
 var hasOwnProperty = Object.prototype.hasOwnProperty;
 
+/*
+    Members are kept by UID. An object that is not found by its UID can
+    still be equal to a member when its class compares by value but leaves
+    the UID as CPObject makes it, one for each instance: such an object is
+    compared with every member. That search is not needed, and is skipped,
+    when the UID already tells equality:
+
+    - the class answers a UID of its own, which is what makes equal
+      instances one member (a string, a number, a value class);
+    - the class compares as CPObject does, by identity, so that the object
+      equals nothing with another UID.
+*/
+var _CPSetUIDTellsEquality = function(anObject)
+{
+    var aClass = anObject.isa,
+        rootClass = [CPObject class];
+
+    return class_getInstanceMethod(aClass, @selector(UID)) !== class_getInstanceMethod(rootClass, @selector(UID)) ||
+           class_getInstanceMethod(aClass, @selector(isEqual:)) === class_getInstanceMethod(rootClass, @selector(isEqual:));
+};
+
 /*!
     @class CPSet
     @ingroup foundation
@@ -46,10 +67,15 @@ var hasOwnProperty = Object.prototype.hasOwnProperty;
 
 - (id)member:(id)anObject
 {
+    if (anObject == nil)
+        return nil;
+
     var UID = [anObject UID];
 
     if (hasOwnProperty.call(_contents, UID))
         return _contents[UID];
+    else if (_CPSetUIDTellsEquality(anObject))
+        return nil;
     else
     {
         for (var objectUID in _contents)
