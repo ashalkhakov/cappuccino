@@ -794,12 +794,19 @@
 
     if ([self scanString:@"@" intoString:NULL])
     {
-        var e = [self parseExpression];
+        // A collection operator is its name only: what follows it (.unitPrice after @sum, an
+        // operator of a comparison after @count) is read as it is after any other key.
+        var skip = [self charactersToBeSkipped],
+            operator = nil;
 
-        if (![e keyPath])
+        [self setCharactersToBeSkipped:nil];
+        [self scanCharactersFromSet:[CPCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"] intoString:@ref(operator)];
+        [self setCharactersToBeSkipped:skip];
+
+        if (!operator)
             CPRaiseParseError(self, @"expression");
 
-        return [CPExpression expressionForKeyPath:"@" + [e keyPath]];
+        return [CPExpression expressionForKeyPath:"@" + operator];
     }
 
     if ([self scanString:@"SUBQUERY" intoString:NULL])

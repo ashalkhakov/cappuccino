@@ -526,6 +526,45 @@
     [self assertFalse:[[CPPredicate predicateWithFormat:@"SUBQUERY(items, $i, $i.price > 5).@count > 0"] evaluateWithObject:object]];
 }
 
+- (void)testCollectionOperatorWithAKeyPathInFormat
+{
+    var object = @{ @"products": [@{ @"unitPrice": 30, @"size": @{ @"width": 2 } }, @{ @"unitPrice": 15, @"size": @{ @"width": 7 } }] },
+        predicate = [CPPredicate predicateWithFormat:@"products.@sum.unitPrice > 40"],
+        left = [predicate leftExpression];
+
+    [self assert:CPKeyPathExpressionType equals:[left expressionType]];
+    [self assert:@"products.@sum.unitPrice" equals:[left keyPath]];
+    [self assert:CPEvaluatedObjectExpressionType equals:[[left operand] expressionType]];
+    [self assert:@"products.@sum.unitPrice > 40" equals:[predicate predicateFormat]];
+    [self assert:45 equals:[left expressionValueWithObject:object context:nil]];
+    [self assertTrue:[predicate evaluateWithObject:object]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"products.@sum.unitPrice > 45"] evaluateWithObject:object]];
+
+    left = [[CPPredicate predicateWithFormat:@"products.@max.size.width > 2"] leftExpression];
+
+    [self assert:@"products.@max.size.width" equals:[left keyPath]];
+    [self assert:7 equals:[left expressionValueWithObject:object context:nil]];
+
+    // An operator a key path starts with, and one it ends with.
+    left = [[CPPredicate predicateWithFormat:@"@min.unitPrice == 15"] leftExpression];
+
+    [self assert:@"@min.unitPrice" equals:[left keyPath]];
+    [self assert:15 equals:[left expressionValueWithObject:[object objectForKey:@"products"] context:nil]];
+
+    left = [[CPPredicate predicateWithFormat:@"@count > 1"] leftExpression];
+
+    [self assert:@"@count" equals:[left keyPath]];
+    [self assert:@"products.@count" equals:[[[CPPredicate predicateWithFormat:@"products.@count > 1"] leftExpression] keyPath]];
+
+    // What follows the operator's name is not the operator's.
+    predicate = [CPPredicate predicateWithFormat:@"products.@count + 1 == 3"];
+
+    [self assertTrue:[predicate evaluateWithObject:object] message:"Predicate " + predicate + " should evaluate to TRUE"];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"products.@count == 2 AND products.@sum.unitPrice == 45"] evaluateWithObject:object]];
+
+    [self assertNull:[CPPredicate predicateWithFormat:@"products.@ > 1"] message:@"an @ without a name is not an operator"];
+}
+
 - (void)testExpressionAndPredicateIsEqual
 {
     var cexp1 = [CPExpression expressionForConstantValue:2],
