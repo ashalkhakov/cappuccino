@@ -626,6 +626,19 @@
     [self assertFalse:[predicate evaluateWithObject:31]];
 }
 
+- (void)testEqualityWithStringOptions
+{
+    var predicate = [CPPredicate predicateWithFormat:@"SELF ==[c] 'ANN'"];
+
+    [self assert:@"SELF ==[c] \"ANN\"" equals:[predicate predicateFormat]];
+    [self assertTrue:[predicate evaluateWithObject:@"Ann"]];
+    [self assertFalse:[predicate evaluateWithObject:@"Bob"]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"SELF == 'ANN'"] evaluateWithObject:@"Ann"]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"SELF !=[c] 'ANN'"] evaluateWithObject:@"Ann"]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"SELF !=[c] 'ANN'"] evaluateWithObject:@"Bob"]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"SELF ==[c] 5"] evaluateWithObject:@"5"]];
+}
+
 - (void)testTruepredicate
 {
     var data = [1, 2, 3],
