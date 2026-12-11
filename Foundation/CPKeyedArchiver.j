@@ -135,7 +135,7 @@ var _CPKeyedArchiverStringClass                         = Nil,
     _CPKeyedArchiverNullReference = @{ _CPKeyedArchiverUIDKey: 0 };
 }
 
-+ (BOOL)allowsKeyedCoding
+- (BOOL)allowsKeyedCoding
 {
     return YES;
 }
