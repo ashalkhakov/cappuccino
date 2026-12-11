@@ -279,6 +279,44 @@
 
 @end
 
+@implementation CPExpression (CPExpressionFormat)
+
+/*!
+    Creates and returns a new expression by substituting the values in an argument list into a format string and parsing the result.
+    @param format The format string for the new expression.
+    @param ... The arguments to substitute into format, in the order they appear in it.
+    @return The expression the format describes.
+*/
++ (CPExpression)expressionWithFormat:(CPString)format, ...
+{
+    if (!format)
+        [CPException raise:CPInvalidArgumentException reason:_cmd + " the format can't be 'nil'"];
+
+    return [self expressionWithFormat:format argumentArray:Array.prototype.slice.call(arguments, 3)];
+}
+
+/*!
+    Creates and returns a new expression by substituting the values in an array into a format string and parsing the result.
+    @param format The format string for the new expression.
+    @param args The arguments to substitute into format, in the order they appear in it.
+    @return The expression the format describes.
+*/
++ (CPExpression)expressionWithFormat:(CPString)format argumentArray:(CPArray)args
+{
+    if (!format)
+        [CPException raise:CPInvalidArgumentException reason:_cmd + " the format can't be 'nil'"];
+
+    var scanner = [[CPPredicateScanner alloc] initWithString:format args:args],
+        expression = [scanner parseExpression];
+
+    if (![scanner isAtEnd])
+        CPRaiseParseError(scanner, @"expression");
+
+    return expression;
+}
+
+@end
+
 @implementation CPPredicateScanner : CPScanner
 {
     CPEnumerator    _args;

@@ -639,6 +639,17 @@
     [self assertFalse:[[CPPredicate predicateWithFormat:@"SELF ==[c] 5"] evaluateWithObject:@"5"]];
 }
 
+- (void)testExpressionWithFormat
+{
+    var object = @{ @"name": @"Ann", @"ages": [3, 4] };
+
+    [self assert:@"Ann" equals:[[CPExpression expressionWithFormat:@"name"] expressionValueWithObject:object context:nil]];
+    [self assert:5 equals:[[CPExpression expressionWithFormat:@"2 + 3"] expressionValueWithObject:nil context:nil]];
+    [self assert:7 equals:[[CPExpression expressionWithFormat:@"sum:(%K)", @"ages"] expressionValueWithObject:object context:nil]];
+    [self assert:@"x" equals:[[CPExpression expressionWithFormat:@"%@" argumentArray:[@"x"]] expressionValueWithObject:nil context:nil]];
+    [self assertThrows:function() { [CPExpression expressionWithFormat:@"name ==" ]; }];
+}
+
 - (void)testTruepredicate
 {
     var data = [1, 2, 3],
