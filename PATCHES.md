@@ -10,6 +10,7 @@ pinned commit of `patched`.
 |---|---|---|---|
 | `fix/predicate-format-fidelity` | `.@count` in a predicate format, BETWEEN's bounds and format, `==[c]`, `+[CPExpression expressionWithFormat:]` | — | not sent |
 | `fix/data-equality` | `-[CPData isEqualToData:]`, and `-isEqual:` by it | — | not sent |
+| `fix/keyed-archiver-allows-keyed-coding` | a `CPKeyedArchiver` answers `-allowsKeyedCoding` with YES | — | not sent |
 | `fix/subquery-evaluated-object` | SUBQUERY evaluates its predicate with the outer object (breaking) | — | not sent |
 
 ## Adding a fix
