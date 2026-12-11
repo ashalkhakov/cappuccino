@@ -41,4 +41,12 @@
     [aCoder encodeObject:aJsObject forKey:@"aJsObject"];
 }
 
+- (void)testAllowsKeyedCoding
+{
+    var archiver = [[CPKeyedArchiver alloc] initForWritingWithMutableData:[CPData data]];
+
+    [self assertTrue:[archiver allowsKeyedCoding]];
+    [self assertFalse:[[[CPCoder alloc] init] allowsKeyedCoding]];
+}
+
 @end
