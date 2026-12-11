@@ -603,6 +603,54 @@
     [self assertTrue:([filtered count] == 2) message:@"Count should be 2 and is " + [filtered count]];
 }
 
+- (void)testPredicateWithBlock
+{
+    var seen = [],
+        block = function(anObject, bindings)
+        {
+            seen.push(bindings);
+
+            return anObject > (bindings ? [bindings objectForKey:@"min"] : 2);
+        },
+        predicate = [CPPredicate predicateWithBlock:block];
+
+    [self assertTrue:[predicate isKindOfClass:[CPPredicate class]]];
+    [self assertTrue:[predicate evaluateWithObject:3]];
+    [self assertFalse:[predicate evaluateWithObject:2]];
+    [self assertTrue:seen[0] === nil message:@"no bindings without substitution variables"];
+
+    var variables = @{ @"min": 4 };
+
+    [self assertFalse:[predicate evaluateWithObject:3 substitutionVariables:variables]];
+    [self assertTrue:[predicate evaluateWithObject:5 substitutionVariables:variables]];
+    [self assertTrue:seen[seen.length - 1] === variables message:@"the substitution variables are the block's bindings"];
+
+    [self assert:[3, 4] equals:[[1, 2, 3, 4] filteredArrayUsingPredicate:predicate]];
+
+    // With its variables substituted the block has them for bindings.
+    var substituted = [predicate predicateWithSubstitutionVariables:@{ @"min": 3 }];
+
+    [self assert:[4] equals:[[1, 2, 3, 4] filteredArrayUsingPredicate:substituted]];
+
+    // Among other predicates.
+    var compound = [CPCompoundPredicate andPredicateWithSubpredicates:[predicate, [CPPredicate predicateWithFormat:@"SELF < 4"]]];
+
+    [self assert:[3] equals:[[1, 2, 3, 4] filteredArrayUsingPredicate:compound]];
+    [self assert:[1, 2] equals:[[1, 2, 3, 4] filteredArrayUsingPredicate:[CPCompoundPredicate notPredicateWithSubpredicate:predicate]]];
+
+    var both = [CPCompoundPredicate andPredicateWithSubpredicates:[predicate, [CPPredicate predicateWithFormat:@"SELF < $max"]]],
+        bindings = @{ @"min": 0, @"max": 3 };
+
+    [self assertTrue:[both evaluateWithObject:2 substitutionVariables:bindings]];
+    [self assertFalse:[both evaluateWithObject:3 substitutionVariables:bindings]];
+    [self assertFalse:[both evaluateWithObject:0 substitutionVariables:bindings]];
+
+    [self assertTrue:[[predicate predicateFormat] hasPrefix:@"BLOCKPREDICATE("] message:[predicate predicateFormat]];
+    [self assert:predicate equals:[CPPredicate predicateWithBlock:block]];
+    [self assertFalse:[predicate isEqual:[CPPredicate predicateWithBlock:function() { return YES; }]]];
+    [self assertThrows:function() { [CPPredicate predicateWithBlock:nil]; }];
+}
+
 - (void)testTruepredicate
 {
     var data = [1, 2, 3],

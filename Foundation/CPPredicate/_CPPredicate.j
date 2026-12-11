@@ -126,6 +126,19 @@
 }
 
 /*!
+    Creates and returns a predicate that evaluates using a given function.
+    @param block The function applied to the object to be evaluated. It takes the object and the substitution variables dictionary (nil when the predicate is evaluated without one) and returns YES if the object matches.
+    @return A new predicate that evaluates objects with block.
+*/
++ (CPPredicate)predicateWithBlock:(Function)block
+{
+    if (!block)
+        [CPException raise:CPInvalidArgumentException reason:_cmd + " the block can't be 'nil'"];
+
+    return [[_CPBlockPredicate alloc] initWithBlock:block bindings:nil];
+}
+
+/*!
     Creates and returns a predicate that always evaluates to a given value.
     @param value The value to which the new predicate should evaluate.
     @return A predicate that always evaluates to value.
@@ -213,6 +226,55 @@
 
 @end
 
+
+@implementation _CPBlockPredicate : CPPredicate
+{
+    Function        _block;
+    CPDictionary    _bindings;
+}
+
+- (id)initWithBlock:(Function)block bindings:(CPDictionary)bindings
+{
+    self = [super init];
+
+    if (self)
+    {
+        _block = block;
+        _bindings = bindings;
+    }
+
+    return self;
+}
+
+- (BOOL)isEqual:(id)anObject
+{
+    if (self === anObject)
+        return YES;
+
+    return anObject != nil && self.isa === anObject.isa && _block === anObject._block && (_bindings === anObject._bindings || [_bindings isEqual:anObject._bindings]);
+}
+
+- (CPPredicate)predicateWithSubstitutionVariables:(CPDictionary)variables
+{
+    return [[_CPBlockPredicate alloc] initWithBlock:_block bindings:variables];
+}
+
+- (BOOL)evaluateWithObject:(id)object
+{
+    return !!_block(object, _bindings);
+}
+
+- (BOOL)evaluateWithObject:(id)object substitutionVariables:(CPDictionary)variables
+{
+    return !!_block(object, variables);
+}
+
+- (CPString)predicateFormat
+{
+    return @"BLOCKPREDICATE(" + [self UID] + @")";
+}
+
+@end
 
 @implementation CPArray (CPPredicate)
 
