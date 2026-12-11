@@ -687,9 +687,15 @@
 
     if ([self scanString:@"$" intoString:NULL])
     {
-        var variable = [self parseSimpleExpression];
+        // The variable is its name, a string, and not an expression read after the $.
+        var skip = [self charactersToBeSkipped],
+            variable = nil;
 
-        if (![variable keyPath])
+        [self setCharactersToBeSkipped:nil];
+        [self scanCharactersFromSet:[CPCharacterSet characterSetWithCharactersInString:@"_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"] intoString:@ref(variable)];
+        [self setCharactersToBeSkipped:skip];
+
+        if (!variable)
             CPRaiseParseError(self, @"expression");
 
         return [CPExpression expressionForVariable:variable];
@@ -1045,7 +1051,7 @@
         else if ([self scanString:@"-" intoString:NULL])
         {
             right = [self parseMultiplicationExpression];
-            left = [CPExpression expressionForFunction:@"from:substract:" arguments:[CPArray arrayWithObjects:left, right]];
+            left = [CPExpression expressionForFunction:@"from:subtract:" arguments:[CPArray arrayWithObjects:left, right]];
         }
         else
         {

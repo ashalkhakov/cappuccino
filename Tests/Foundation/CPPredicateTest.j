@@ -434,6 +434,138 @@
     [self assertTrue:[predicate evaluateWithObject:dict] message:"Predicate " + predicate + " should evaluate to TRUE"];
 }
 
+- (void)testVariableInFormatIsItsName
+{
+    var predicate = [CPPredicate predicateWithFormat:@"$s == 1"],
+        variable = [[predicate leftExpression] variable];
+
+    [self assert:CPVariableExpressionType equals:[[predicate leftExpression] expressionType]];
+    [self assertTrue:variable === @"s" message:@"-variable should be the string \"s\", was " + variable + @" (" + typeof variable + @")"];
+    [self assert:[CPExpression expressionForVariable:@"s"] equals:[predicate leftExpression]];
+    [self assert:@"$s == 1" equals:[predicate predicateFormat]];
+
+    [self assertTrue:[predicate evaluateWithObject:nil substitutionVariables:@{ @"s": 1 }]];
+    [self assertFalse:[predicate evaluateWithObject:nil substitutionVariables:@{ @"s": 2 }]];
+
+    predicate = [CPPredicate predicateWithFormat:@"$first_Name2 == name"];
+    variable = [[predicate leftExpression] variable];
+    [self assertTrue:variable === @"first_Name2" message:@"-variable should be the string \"first_Name2\", was " + variable];
+    [self assertTrue:[predicate evaluateWithObject:@{ @"name": @"John" } substitutionVariables:@{ @"first_Name2": @"John" }]];
+
+    // A variable in a key path.
+    predicate = [CPPredicate predicateWithFormat:@"$person.Name == 'John'"];
+    [self assertTrue:[predicate evaluateWithObject:nil substitutionVariables:@{ @"person": [dict objectForKey:@"Record1"] }]];
+    [self assertFalse:[predicate evaluateWithObject:nil substitutionVariables:@{ @"person": [dict objectForKey:@"Record2"] }]];
+
+    predicate = [[CPPredicate predicateWithFormat:@"Record1.Name == $name"] predicateWithSubstitutionVariables:@{ @"name": @"John" }];
+    [self assertTrue:[predicate evaluateWithObject:dict]];
+
+    [self assertNull:[CPPredicate predicateWithFormat:@"$ == 1"] message:@"a $ without a name is not a variable"];
+}
+
+- (void)testCompoundPredicateWithSubstitutionVariables
+{
+    var predicate = [CPPredicate predicateWithFormat:@"SELF > $min AND SELF < $max"],
+        substituted = [predicate predicateWithSubstitutionVariables:@{ @"min": 1, @"max": 4 }];
+
+    [self assert:CPAndPredicateType equals:[substituted compoundPredicateType]];
+    [self assert:2 equals:[[substituted subpredicates] count]];
+    [self assert:@"SELF > 1 AND SELF < 4" equals:[substituted predicateFormat]];
+    [self assert:[2, 3] equals:[[1, 2, 3, 4] filteredArrayUsingPredicate:substituted]];
+
+    substituted = [[CPPredicate predicateWithFormat:@"NOT (SELF == $one OR SELF == $other)"] predicateWithSubstitutionVariables:@{ @"one": 1, @"other": 4 }];
+
+    [self assert:[2, 3] equals:[[1, 2, 3, 4] filteredArrayUsingPredicate:substituted]];
+}
+
+- (void)testSubqueryVariableInFormatIsItsName
+{
+    var predicate = [CPPredicate predicateWithFormat:@"SUBQUERY(Record1.Children, $x, $x BEGINSWITH 'Kid')[SIZE] = 2"],
+        subquery = [[[predicate leftExpression] arguments] objectAtIndex:0],
+        variable = [subquery variable];
+
+    [self assert:CPSubqueryExpressionType equals:[subquery expressionType]];
+    [self assertTrue:variable === @"x" message:@"-variable should be the string \"x\", was " + variable + @" (" + typeof variable + @")"];
+    [self assert:@"SUBQUERY(Record1.Children, $x, $x BEGINSWITH \"Kid\")" equals:[subquery predicateFormat]];
+    [self assertTrue:[predicate evaluateWithObject:dict]];
+
+    var made = [CPExpression expressionForSubquery:[subquery collection] usingIteratorVariable:@"x" predicate:[CPPredicate predicateWithFormat:@"$x BEGINSWITH 'Kid'"]];
+
+    [self assertTrue:[made variable] === @"x"];
+    [self assert:made equals:subquery];
+    [self assert:[@"Kid1", @"Kid2"] equals:[made expressionValueWithObject:dict context:nil]];
+
+    var archived = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:subquery]];
+
+    [self assert:subquery equals:archived];
+    [self assertTrue:[archived variable] === @"x"];
+    [self assert:[@"Kid1", @"Kid2"] equals:[archived expressionValueWithObject:dict context:nil]];
+}
+
+- (void)testMatchesTheWholeString
+{
+    // Each as [[NSPredicate predicateWithFormat:@"SELF MATCHES %@", pattern] evaluateWithObject:string] answers,
+    // and with MATCHES[c].
+    var cases = [
+            [@"hello world", @"hello", NO, NO],
+            [@"hello world", @"hello.*", YES, YES],
+            [@"hello world", @".*world", YES, YES],
+            [@"hello", @"hello", YES, YES],
+            [@"hello", @"hell", NO, NO],
+            [@"hello", @"ello", NO, NO],
+            [@"hello", @"h.*o", YES, YES],
+            [@"hello", @"a|hello", YES, YES],
+            [@"hello", @"hel|lo", NO, NO],
+            [@"HELLO", @"hello", NO, YES],
+            [@"abc", @"", NO, NO],
+            [@"abc", @"^abc$", YES, YES],
+            [@"abc", @"^ab", NO, NO],
+            [@"a\nb", @"a.b", YES, YES]
+        ];
+
+    for (var i = 0; i < cases.length; i++)
+    {
+        var message = @"'" + cases[i][0] + @"' MATCHES '" + cases[i][1] + @"'";
+
+        [self assert:cases[i][2] equals:[[CPPredicate predicateWithFormat:@"SELF MATCHES %@", cases[i][1]] evaluateWithObject:cases[i][0]] message:message];
+        [self assert:cases[i][3] equals:[[CPPredicate predicateWithFormat:@"SELF MATCHES[c] %@", cases[i][1]] evaluateWithObject:cases[i][0]] message:message + @" [c]"];
+    }
+
+    // The same predicate evaluated again answers the same.
+    var predicate = [CPPredicate predicateWithFormat:@"SELF MATCHES 'a+'"];
+
+    [self assertTrue:[predicate evaluateWithObject:@"aaa"]];
+    [self assertTrue:[predicate evaluateWithObject:@"aaa"]];
+    [self assert:[@"a", @"aa"] equals:[[@"a", @"ab", @"aa", @"ba"] filteredArrayUsingPredicate:predicate]];
+}
+
+- (void)testSubtractFunction
+{
+    var five = [CPExpression expressionForConstantValue:5],
+        three = [CPExpression expressionForConstantValue:3],
+        expression = [CPExpression expressionForFunction:@"from:subtract:" arguments:[five, three]];
+
+    [self assert:@"from:subtract:" equals:[expression function]];
+    [self assert:2 equals:[expression expressionValueWithObject:nil context:nil]];
+
+    // What a format's a - b is.
+    var predicate = [CPPredicate predicateWithFormat:@"a - b > 0"];
+
+    [self assert:CPFunctionExpressionType equals:[[predicate leftExpression] expressionType]];
+    [self assert:@"from:subtract:" equals:[[predicate leftExpression] function]];
+    [self assertTrue:[predicate evaluateWithObject:@{ @"a": 5, @"b": 3 }]];
+    [self assertFalse:[predicate evaluateWithObject:@{ @"a": 3, @"b": 5 }]];
+    [self assert:[CPExpression expressionForFunction:@"from:subtract:" arguments:[[CPExpression expressionForKeyPath:@"a"], [CPExpression expressionForKeyPath:@"b"]]] equals:[predicate leftExpression]];
+
+    // The name the function had here, misspelt, still makes it.
+    var misspelt = [CPExpression expressionForFunction:@"from:substract:" arguments:[five, three]];
+
+    [self assert:2 equals:[misspelt expressionValueWithObject:nil context:nil]];
+    [self assert:@"from:subtract:" equals:[misspelt function]];
+    [self assert:expression equals:misspelt];
+    [self assert:2 equals:[CPPredicateUtilities from:5 substract:3]];
+}
+
 - (void)testCustomSelectorPredicateParsing
 {
     var predicate = [CPPredicate predicateWithFormat:@"SELF isKindOfClass: %@", [CPArray class]];

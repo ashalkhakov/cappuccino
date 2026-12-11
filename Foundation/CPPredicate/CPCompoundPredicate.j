@@ -114,12 +114,12 @@
 - (CPPredicate)predicateWithSubstitutionVariables:(CPDictionary)variables
 {
     var subp = [CPArray array],
-        count = [subp count],
+        count = [_predicates count],
         i = 0;
 
     for (; i < count; i++)
     {
-        var p = [subp objectAtIndex:i],
+        var p = [_predicates objectAtIndex:i],
             sp = [p predicateWithSubstitutionVariables:variables];
 
         [subp addObject:sp];

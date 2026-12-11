@@ -322,13 +322,14 @@
                                                                 equal = [lhs isEqual:rhs];
                                                             return (_type == CPEqualToPredicateOperatorType) ? equal : !equal;
 
-        case CPMatchesPredicateOperatorType:                var commut = (_options & CPCaseInsensitivePredicateOption) ? "gi":"g";
+        case CPMatchesPredicateOperatorType:                var commut = (_options & CPCaseInsensitivePredicateOption) ? "is":"s";
                                                             if (_options & CPDiacriticInsensitivePredicateOption)
                                                             {
                                                                 lhs = lhs.stripDiacritics();
                                                                 rhs = rhs.stripDiacritics();
                                                             }
-                                                            return (new RegExp(rhs,commut)).test(lhs);
+                                                            // The pattern must match the whole string, and its . any character.
+                                                            return (new RegExp("^(?:" + rhs + ")$", commut)).test(lhs);
 
         case CPLikePredicateOperatorType:                   if (_options & CPDiacriticInsensitivePredicateOption)
                                                             {

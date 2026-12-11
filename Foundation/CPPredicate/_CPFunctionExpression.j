@@ -38,6 +38,11 @@
 - (id)initWithSelector:(SEL)aSelector arguments:(CPArray)parameters
 {
     var target = [CPPredicateUtilities class];
+
+    // The function was from:substract: here: an expression made with that name is the function Cocoa has.
+    if (CPStringFromSelector(aSelector) === @"from:substract:")
+        aSelector = @selector(from:subtract:);
+
     if (![target respondsToSelector:aSelector])
         [CPException raise:CPInvalidArgumentException reason:@"Unknown function implementation: " + aSelector];
 
@@ -231,9 +236,15 @@ var CPSelectorNameKey   = @"CPSelectorName",
     return n + m;
 }
 
-+ (float)from:(int)n substract:(int)m
++ (float)from:(int)n subtract:(int)m
 {
     return n - m;
+}
+
+// The name from:subtract: had, kept for the code and the archives that use it.
++ (float)from:(int)n substract:(int)m
+{
+    return [self from:n subtract:m];
 }
 
 + (float)multiply:(float)n by:(int)m
