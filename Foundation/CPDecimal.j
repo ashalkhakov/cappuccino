@@ -1632,3 +1632,21 @@ function CPDecimalString(dcm, locale)
   return string;
   */
 }
+
+@implementation CPNumber (CPDecimalValue)
+
+/*!
+    Returns the number as a CPDecimal: the decimal number its shortest text writes, so that
+    0.1 is the decimal 0.1. A boolean is 1 or 0, and what is not a number (NaN, an infinity)
+    is the decimal that is not a number.
+    @return a new CPDecimal
+*/
+- (CPDecimal)decimalValue
+{
+    if (typeof self === "boolean" || self instanceof Boolean)
+        return self.valueOf() ? CPDecimalMakeOne() : CPDecimalMakeZero();
+
+    return CPDecimalMakeWithString(self.toString(), nil);
+}
+
+@end

@@ -197,13 +197,7 @@ const CPNumberUIDs = new CFMutableDictionary();
     return !!self;
 }
 
-// MODIFICATION: Added FIXME to highlight unimplemented feature.
-// FIXME: Unimplemented Feature. CPDecimal is not natively supported.
-// This should either be removed or throw a proper CPInvalidArgumentException.
-- (CPDecimal)decimalValue
-{
-    throw new Error("decimalValue: NOT YET IMPLEMENTED");
-}
+// -decimalValue is in CPDecimal.j, with the decimals it answers.
 
 - (CPString)descriptionWithLocale:(CPDictionary)aDictionary
 {
