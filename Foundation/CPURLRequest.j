@@ -200,11 +200,11 @@ CPURLRequestReturnCacheDataDontLoad = 3;
 
 - (id)copy
 {
-    var request = [[CPURLRequest alloc] initWithURL:[self URL]];
+    var request = [[CPURLRequest alloc] initWithURL:[self URL] cachePolicy:[self cachePolicy] timeoutInterval:[self timeoutInterval]];
     [request setHTTPBody:[self HTTPBody]];
     [request setHTTPMethod:[self HTTPMethod]];
     [request setWithCredentials:[self withCredentials]];
-    request._HTTPHeaderFields = [self allHTTPHeaderFields];
+    request._HTTPHeaderFields = [[self allHTTPHeaderFields] mutableCopy];
 
     return request;
 }

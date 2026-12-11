@@ -27,4 +27,31 @@ var exampleURL = "http://www.cappuccino-project.org";
     [self assertTrue:[req withCredentials]];
 }
 
+- (void)testCopyHasItsOwnHeaderFields
+{
+    var req = [CPURLRequest requestWithURL:[CPURL URLWithString:exampleURL]];
+
+    [req setValue:@"2" forHTTPHeaderField:@"B"];
+
+    var copy = [req copy];
+
+    [self assert:@"2" equals:[copy valueForHTTPHeaderField:@"B"]];
+
+    [copy setValue:@"3" forHTTPHeaderField:@"C"];
+    [req setValue:@"4" forHTTPHeaderField:@"D"];
+
+    [self assert:nil equals:[req valueForHTTPHeaderField:@"C"] message:@"a header set on the copy is not set on the original"];
+    [self assert:nil equals:[copy valueForHTTPHeaderField:@"D"] message:@"a header set on the original is not set on the copy"];
+}
+
+- (void)testCopyKeepsTimeoutIntervalAndCachePolicy
+{
+    var req = [CPURLRequest requestWithURL:[CPURL URLWithString:exampleURL] cachePolicy:CPURLRequestReturnCacheDataElseLoad timeoutInterval:7],
+        copy = [req copy];
+
+    [self assert:7 equals:[copy timeoutInterval]];
+    [self assert:CPURLRequestReturnCacheDataElseLoad equals:[copy cachePolicy]];
+    [self assert:[req valueForHTTPHeaderField:@"Cache-Control"] equals:[copy valueForHTTPHeaderField:@"Cache-Control"]];
+}
+
 @end
