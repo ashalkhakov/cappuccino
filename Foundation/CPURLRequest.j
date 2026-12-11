@@ -49,7 +49,7 @@ CPURLRequestReturnCacheDataDontLoad = 3;
     BOOL                        _withCredentials    @accessors(property=withCredentials);
 
     CPDictionary                _HTTPHeaderFields   @accessors(readonly, getter=allHTTPHeaderFields);
-    CPTimeInterval              _timeoutInterval    @accessors(readonly, getter=timeoutInterval);
+    CPTimeInterval              _timeoutInterval    @accessors(property=timeoutInterval);
     CPURLRequestCachePolicy     _cachePolicy        @accessors(readonly, getter=cachePolicy);
 }
 

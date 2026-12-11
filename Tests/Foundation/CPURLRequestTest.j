@@ -54,4 +54,20 @@ var exampleURL = "http://www.cappuccino-project.org";
     [self assert:[req valueForHTTPHeaderField:@"Cache-Control"] equals:[copy valueForHTTPHeaderField:@"Cache-Control"]];
 }
 
+- (void)testSetTimeoutInterval
+{
+    var req = [CPURLRequest requestWithURL:[CPURL URLWithString:exampleURL]];
+
+    [self assert:60 equals:[req timeoutInterval]];
+
+    [req setTimeoutInterval:9];
+    [self assert:9 equals:[req timeoutInterval]];
+
+    var copy = [req copy];
+
+    [copy setTimeoutInterval:11];
+    [self assert:9 equals:[req timeoutInterval]];
+    [self assert:11 equals:[copy timeoutInterval]];
+}
+
 @end
