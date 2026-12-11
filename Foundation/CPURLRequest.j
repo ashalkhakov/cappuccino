@@ -152,12 +152,15 @@ CPURLRequestReturnCacheDataDontLoad = 3;
 
 /*!
     Sets the value for the specified header field.
-    @param aValue the value for the header field
+    @param aValue the value for the header field, or nil to remove the header field
     @param aField the header field
 */
 - (void)setValue:(CPString)aValue forHTTPHeaderField:(CPString)aField
 {
-    [_HTTPHeaderFields setObject:aValue forKey:aField];
+    if (aValue === nil || aValue === undefined)
+        [_HTTPHeaderFields removeObjectForKey:aField];
+    else
+        [_HTTPHeaderFields setObject:aValue forKey:aField];
 }
 
 /*

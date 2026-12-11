@@ -70,4 +70,17 @@ var exampleURL = "http://www.cappuccino-project.org";
     [self assert:11 equals:[copy timeoutInterval]];
 }
 
+- (void)testSetNilValueRemovesHeaderField
+{
+    var req = [CPURLRequest requestWithURL:[CPURL URLWithString:exampleURL]];
+
+    [req setValue:@"1" forHTTPHeaderField:@"A"];
+    [req setValue:@"2" forHTTPHeaderField:@"B"];
+    [req setValue:nil forHTTPHeaderField:@"A"];
+
+    [self assert:nil equals:[req valueForHTTPHeaderField:@"A"]];
+    [self assertFalse:[[[req allHTTPHeaderFields] allKeys] containsObject:@"A"] message:@"the header field is removed"];
+    [self assert:@"2" equals:[req valueForHTTPHeaderField:@"B"]];
+}
+
 @end
