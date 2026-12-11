@@ -524,6 +524,33 @@
     [self assert:[@"a", @"aa"] equals:[[@"a", @"ab", @"aa", @"ba"] filteredArrayUsingPredicate:predicate]];
 }
 
+- (void)testSubtractFunction
+{
+    var five = [CPExpression expressionForConstantValue:5],
+        three = [CPExpression expressionForConstantValue:3],
+        expression = [CPExpression expressionForFunction:@"from:subtract:" arguments:[five, three]];
+
+    [self assert:@"from:subtract:" equals:[expression function]];
+    [self assert:2 equals:[expression expressionValueWithObject:nil context:nil]];
+
+    // What a format's a - b is.
+    var predicate = [CPPredicate predicateWithFormat:@"a - b > 0"];
+
+    [self assert:CPFunctionExpressionType equals:[[predicate leftExpression] expressionType]];
+    [self assert:@"from:subtract:" equals:[[predicate leftExpression] function]];
+    [self assertTrue:[predicate evaluateWithObject:@{ @"a": 5, @"b": 3 }]];
+    [self assertFalse:[predicate evaluateWithObject:@{ @"a": 3, @"b": 5 }]];
+    [self assert:[CPExpression expressionForFunction:@"from:subtract:" arguments:[[CPExpression expressionForKeyPath:@"a"], [CPExpression expressionForKeyPath:@"b"]]] equals:[predicate leftExpression]];
+
+    // The name the function had here, misspelt, still makes it.
+    var misspelt = [CPExpression expressionForFunction:@"from:substract:" arguments:[five, three]];
+
+    [self assert:2 equals:[misspelt expressionValueWithObject:nil context:nil]];
+    [self assert:@"from:subtract:" equals:[misspelt function]];
+    [self assert:expression equals:misspelt];
+    [self assert:2 equals:[CPPredicateUtilities from:5 substract:3]];
+}
+
 - (void)testCustomSelectorPredicateParsing
 {
     var predicate = [CPPredicate predicateWithFormat:@"SELF isKindOfClass: %@", [CPArray class]];

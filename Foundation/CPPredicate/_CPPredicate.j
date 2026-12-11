@@ -1002,7 +1002,7 @@
         else if ([self scanString:@"-" intoString:NULL])
         {
             right = [self parseMultiplicationExpression];
-            left = [CPExpression expressionForFunction:@"from:substract:" arguments:[CPArray arrayWithObjects:left, right]];
+            left = [CPExpression expressionForFunction:@"from:subtract:" arguments:[CPArray arrayWithObjects:left, right]];
         }
         else
         {
