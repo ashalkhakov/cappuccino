@@ -563,4 +563,26 @@ var CPSetTestComparisons = 0;
     [self assert:0 equals:CPSetTestComparisons message:@"nor is anything asked of the members for an object equal only to itself"];
 }
 
+- (void)testMemberNamedAsObjectPrototype
+{
+    // A string's UID is kept in a dictionary keyed by the string.
+    [self assert:[@"__proto__" UID] equals:[@"__proto__" UID]];
+
+    var set = [CPMutableSet set];
+
+    [set addObject:@"__proto__"];
+    [set addObject:@"__proto__"];
+    [set addObject:@"constructor"];
+
+    [self assert:2 equals:[set count]];
+    [self assertTrue:[set containsObject:@"__proto__"]];
+    [self assertTrue:[set containsObject:@"constructor"]];
+    [self assertFalse:[set containsObject:@"toString"]];
+
+    [set removeObject:@"__proto__"];
+
+    [self assert:1 equals:[set count]];
+    [self assertFalse:[set containsObject:@"__proto__"]];
+}
+
 @end

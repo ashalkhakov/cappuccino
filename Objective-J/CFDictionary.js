@@ -24,7 +24,9 @@ GLOBAL(CFDictionary) = function(/*CFDictionary*/ aDictionary)
 {
     this._keys = [];
     this._count = 0;
-    this._buckets = { };
+    // No prototype: a key may be named as a property every object inherits ("constructor",
+    // "toString"), or as the prototype itself ("__proto__").
+    this._buckets = Object.create(null);
     this._UID = objj_generateObjectUID();
 }
 
@@ -250,7 +252,7 @@ CFMutableDictionary.prototype.removeAllValues = function()
 {
     this._count = 0;
     this._keys = [];
-    this._buckets = { };
+    this._buckets = Object.create(null);
 };
 
 DISPLAY_NAME(CFMutableDictionary.prototype.removeAllValues);

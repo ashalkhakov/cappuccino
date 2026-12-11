@@ -528,4 +528,63 @@
     [self assert:0 equals:emptyEntries.length message:@"Spread on an empty dictionary should produce an empty array"];
 }
 
+- (void)testKeysNamedAsObjectPrototypeProperties
+{
+    // "__proto__" names an object's prototype, and the others properties every plain object inherits.
+    var keys = [@"__proto__", @"constructor", @"toString", @"hasOwnProperty", @"valueOf"],
+        dict = [CPMutableDictionary dictionary];
+
+    for (var i = 0; i < keys.length; i++)
+    {
+        [self assert:nil equals:[dict objectForKey:keys[i]] message:@"no object for " + keys[i] + @" in an empty dictionary"];
+        [self assert:nil equals:[@{} objectForKey:keys[i]] message:@"no object for " + keys[i] + @" in an empty literal"];
+    }
+
+    for (var i = 0; i < keys.length; i++)
+        [dict setObject:i + 1 forKey:keys[i]];
+
+    [self assert:keys.length equals:[dict count]];
+
+    for (var i = 0; i < keys.length; i++)
+        [self assert:i + 1 equals:[dict objectForKey:keys[i]] message:@"object for " + keys[i]];
+
+    [self assert:[keys copy].sort() equals:[dict allKeys].sort()];
+
+    // An object for "__proto__" must not become the prototype of the dictionary's storage.
+    var value = @{ @"inherited": 1 },
+        holder = [CPMutableDictionary dictionary];
+
+    [holder setObject:value forKey:@"__proto__"];
+
+    [self assert:1 equals:[holder count]];
+    [self assertTrue:[holder objectForKey:@"__proto__"] === value];
+    [self assert:nil equals:[holder objectForKey:@"inherited"]];
+    [self assert:nil equals:[holder objectForKey:@"_buckets"]];
+
+    var copy = [holder copy],
+        mutableCopy = [holder mutableCopy],
+        initialized = [[CPDictionary alloc] initWithDictionary:holder];
+
+    [self assert:holder equals:copy];
+    [self assert:holder equals:mutableCopy];
+    [self assert:holder equals:initialized];
+    [self assertTrue:[mutableCopy objectForKey:@"__proto__"] === value];
+    [self assertTrue:[initialized objectForKey:@"__proto__"] === value];
+    [self assert:[@"__proto__"] equals:[initialized allKeys]];
+
+    var seen = [];
+
+    [holder enumerateKeysAndObjectsUsingBlock:function(aKey, anObject)
+    {
+        seen.push(aKey);
+    }];
+
+    [self assert:[@"__proto__"] equals:seen];
+
+    [holder removeObjectForKey:@"__proto__"];
+
+    [self assert:0 equals:[holder count]];
+    [self assert:nil equals:[holder objectForKey:@"__proto__"]];
+}
+
 @end
