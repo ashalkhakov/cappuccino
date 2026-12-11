@@ -167,6 +167,27 @@ CPURLCustomIconKey                  = @"CPURLCustomIconKey";
     return self.queryString();
 }
 
+/*!
+    Returns the URL's query: what is between the ? and the fragment, with its percent escapes,
+    or nil when the URL has none.
+*/
+- (CPString)query
+{
+    var query = self.queryString();
+
+    if (query != nil)
+        return query;
+
+    // CFURL has no query for one that is empty: it is the ? the URL ends with, before its fragment.
+    var string = self.string(),
+        fragmentIndex = string.indexOf("#");
+
+    if (fragmentIndex !== -1)
+        string = string.substring(0, fragmentIndex);
+
+    return string.charAt(string.length - 1) === "?" ? @"" : nil;
+}
+
 - (CPString)fragment
 {
     return self.fragment();

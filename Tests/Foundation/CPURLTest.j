@@ -161,4 +161,21 @@ var exampleProtocol = "http",
     [self assertFalse:[url isEqualToURL:url3]];
 }
 
+- (void)testQuery
+{
+    // Each as -[NSURL query] answers.
+    [self assert:@"x=1&y=2" equals:[[CPURL URLWithString:@"http://x.org/a/b?x=1&y=2#frag"] query]];
+    [self assert:nil equals:[[CPURL URLWithString:@"http://x.org/a/b"] query]];
+    [self assert:nil equals:[[CPURL URLWithString:@"http://x.org/a/b#frag"] query]];
+    [self assert:@"" equals:[[CPURL URLWithString:@"http://x.org/a/b?"] query]];
+    [self assert:@"q=a%20b&z=%C3%A9" equals:[[CPURL URLWithString:@"http://x.org/a?q=a%20b&z=%C3%A9"] query] message:@"percent escapes are kept"];
+    [self assert:@"k=v" equals:[[CPURL URLWithString:@"/rel/path?k=v"] query]];
+    [self assert:@"a=b?c" equals:[[CPURL URLWithString:@"http://x.org?a=b?c"] query]];
+
+    var base = [CPURL URLWithString:@"http://x.org/a/b?x=1"];
+
+    [self assert:@"z=1" equals:[[CPURL URLWithString:@"c?z=1" relativeToURL:base] query]];
+    [self assert:nil equals:[[CPURL URLWithString:@"c" relativeToURL:base] query] message:@"the base URL's query is not the URL's"];
+}
+
 @end
