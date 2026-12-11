@@ -74,4 +74,16 @@
 // FIXME: add an archiving test
 // FIXME: add union/intersection/minus tests?
 
+- (void)testMemberNamedAsObjectPrototype
+{
+    var counted = [CPCountedSet set];
+
+    [counted addObject:@"__proto__"];
+    [counted addObject:@"__proto__"];
+
+    [self assert:1 equals:[counted count]];
+    [self assert:2 equals:[counted countForObject:@"__proto__"]];
+    [self assert:0 equals:[counted countForObject:@"constructor"]];
+}
+
 @end

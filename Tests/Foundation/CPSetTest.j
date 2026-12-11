@@ -446,4 +446,26 @@
     [self assert:0 equals:iterations message:@"for...of on an empty set should not iterate"];
 }
 
+- (void)testMemberNamedAsObjectPrototype
+{
+    // A string's UID is kept in a dictionary keyed by the string.
+    [self assert:[@"__proto__" UID] equals:[@"__proto__" UID]];
+
+    var set = [CPMutableSet set];
+
+    [set addObject:@"__proto__"];
+    [set addObject:@"__proto__"];
+    [set addObject:@"constructor"];
+
+    [self assert:2 equals:[set count]];
+    [self assertTrue:[set containsObject:@"__proto__"]];
+    [self assertTrue:[set containsObject:@"constructor"]];
+    [self assertFalse:[set containsObject:@"toString"]];
+
+    [set removeObject:@"__proto__"];
+
+    [self assert:1 equals:[set count]];
+    [self assertFalse:[set containsObject:@"__proto__"]];
+}
+
 @end
