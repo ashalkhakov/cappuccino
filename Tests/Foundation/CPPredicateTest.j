@@ -614,6 +614,18 @@
     [self assertTrue:[[CPPredicate predicateWithFormat:@"SUBQUERY(ages, $x, $x > 3).@count == 1"] evaluateWithObject:object]];
 }
 
+- (void)testBetweenIncludesItsBounds
+{
+    var predicate = [CPPredicate predicateWithFormat:@"SELF BETWEEN {18, 30}"];
+
+    [self assert:@"SELF BETWEEN {18,30}" equals:[predicate predicateFormat]];
+    [self assertTrue:[predicate evaluateWithObject:18]];
+    [self assertTrue:[predicate evaluateWithObject:30]];
+    [self assertTrue:[predicate evaluateWithObject:20]];
+    [self assertFalse:[predicate evaluateWithObject:17]];
+    [self assertFalse:[predicate evaluateWithObject:31]];
+}
+
 - (void)testTruepredicate
 {
     var data = [1, 2, 3],

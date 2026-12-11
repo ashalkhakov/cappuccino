@@ -252,6 +252,8 @@
                                                             break;
         case CPContainsPredicateOperatorType:               operator = "CONTAINS";
                                                             break;
+        case CPBetweenPredicateOperatorType:                operator = "BETWEEN";
+                                                            break;
         case CPCustomSelectorPredicateOperatorType:         operator = CPStringFromSelector(_customSelector);
                                                             break;
     }
@@ -361,7 +363,7 @@
         case CPBetweenPredicateOperatorType:                if ([rhs count] < 2)
                                                                 [CPException raise:CPInvalidArgumentException reason:@"The right hand side for a BETWEEN operator must contain 2 objects"];
 
-                                                            return ([lhs compare:rhs[0]] == CPOrderedDescending && [lhs compare:rhs[1]] == CPOrderedAscending);
+                                                            return ([lhs compare:rhs[0]] != CPOrderedAscending && [lhs compare:rhs[1]] != CPOrderedDescending);
 
         default:                                            return NO;
     }
