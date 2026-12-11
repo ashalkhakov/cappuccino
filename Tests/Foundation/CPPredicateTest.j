@@ -469,6 +469,102 @@
     [self assertTrue:messages.length > 0];
 }
 
+- (void)testDottedKeyPathInFormatIsOneKeyPath
+{
+    var object = @{ @"category": @{ @"name": @"x", @"owner": @{ @"city": @"Oslo" } } },
+        predicate = [CPPredicate predicateWithFormat:@"category.name == 'x'"],
+        left = [predicate leftExpression];
+
+    [self assert:CPKeyPathExpressionType equals:[left expressionType]];
+    [self assert:@"category.name" equals:[left keyPath]];
+    [self assert:CPEvaluatedObjectExpressionType equals:[[left operand] expressionType]];
+    [self assert:[CPExpression expressionForKeyPath:@"category.name"] equals:left];
+    [self assert:@"category.name == \"x\"" equals:[predicate predicateFormat]];
+    [self assertTrue:[predicate evaluateWithObject:object]];
+
+    predicate = [CPPredicate predicateWithFormat:@"category.owner.city == 'Oslo'"];
+    left = [predicate leftExpression];
+
+    [self assert:@"category.owner.city" equals:[left keyPath]];
+    [self assert:CPEvaluatedObjectExpressionType equals:[[left operand] expressionType]];
+    [self assert:@"category.owner.city == \"Oslo\"" equals:[predicate predicateFormat]];
+    [self assertTrue:[predicate evaluateWithObject:object]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"category.owner.city == 'Rome'"] evaluateWithObject:object]];
+
+    // SELF is where a key path starts anyway.
+    left = [[CPPredicate predicateWithFormat:@"SELF.category.name == 'x'"] leftExpression];
+
+    [self assert:@"category.name" equals:[left keyPath]];
+    [self assert:CPEvaluatedObjectExpressionType equals:[[left operand] expressionType]];
+
+    left = [[CPPredicate predicateWithFormat:@"%K.city == 'Oslo'", @"category.owner"] leftExpression];
+
+    [self assert:@"category.owner.city" equals:[left keyPath]];
+    [self assert:@"Oslo" equals:[left expressionValueWithObject:object context:nil]];
+}
+
+- (void)testKeyPathOfAnotherExpressionInFormat
+{
+    var object = @{ @"items": [@{ @"price": 2 }, @{ @"price": 5 }] },
+        person = @{ @"address": @{ @"city": @"Oslo" } },
+        predicate = [CPPredicate predicateWithFormat:@"$s.address.city == 'Oslo'"],
+        left = [predicate leftExpression];
+
+    // The whole path from the variable, and not a key path of a key path of it.
+    [self assert:CPVariableExpressionType equals:[[left operand] expressionType]];
+    [self assert:@"address.city" equals:[left keyPath]];
+    [self assert:@"$s.address.city == \"Oslo\"" equals:[predicate predicateFormat]];
+    [self assertTrue:[predicate evaluateWithObject:nil substitutionVariables:@{ @"s": person }]];
+
+    predicate = [CPPredicate predicateWithFormat:@"SUBQUERY(items, $i, $i.price > 3).@count > 0"];
+    left = [predicate leftExpression];
+
+    [self assert:CPSubqueryExpressionType equals:[[left operand] expressionType]];
+    [self assert:@"@count" equals:[left keyPath]];
+    [self assert:@"SUBQUERY(items, $i, $i.price > 3).@count > 0" equals:[predicate predicateFormat]];
+    [self assertTrue:[predicate evaluateWithObject:object]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"SUBQUERY(items, $i, $i.price > 5).@count > 0"] evaluateWithObject:object]];
+}
+
+- (void)testCollectionOperatorWithAKeyPathInFormat
+{
+    var object = @{ @"products": [@{ @"unitPrice": 30, @"size": @{ @"width": 2 } }, @{ @"unitPrice": 15, @"size": @{ @"width": 7 } }] },
+        predicate = [CPPredicate predicateWithFormat:@"products.@sum.unitPrice > 40"],
+        left = [predicate leftExpression];
+
+    [self assert:CPKeyPathExpressionType equals:[left expressionType]];
+    [self assert:@"products.@sum.unitPrice" equals:[left keyPath]];
+    [self assert:CPEvaluatedObjectExpressionType equals:[[left operand] expressionType]];
+    [self assert:@"products.@sum.unitPrice > 40" equals:[predicate predicateFormat]];
+    [self assert:45 equals:[left expressionValueWithObject:object context:nil]];
+    [self assertTrue:[predicate evaluateWithObject:object]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"products.@sum.unitPrice > 45"] evaluateWithObject:object]];
+
+    left = [[CPPredicate predicateWithFormat:@"products.@max.size.width > 2"] leftExpression];
+
+    [self assert:@"products.@max.size.width" equals:[left keyPath]];
+    [self assert:7 equals:[left expressionValueWithObject:object context:nil]];
+
+    // An operator a key path starts with, and one it ends with.
+    left = [[CPPredicate predicateWithFormat:@"@min.unitPrice == 15"] leftExpression];
+
+    [self assert:@"@min.unitPrice" equals:[left keyPath]];
+    [self assert:15 equals:[left expressionValueWithObject:[object objectForKey:@"products"] context:nil]];
+
+    left = [[CPPredicate predicateWithFormat:@"@count > 1"] leftExpression];
+
+    [self assert:@"@count" equals:[left keyPath]];
+    [self assert:@"products.@count" equals:[[[CPPredicate predicateWithFormat:@"products.@count > 1"] leftExpression] keyPath]];
+
+    // What follows the operator's name is not the operator's.
+    predicate = [CPPredicate predicateWithFormat:@"products.@count + 1 == 3"];
+
+    [self assertTrue:[predicate evaluateWithObject:object] message:"Predicate " + predicate + " should evaluate to TRUE"];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"products.@count == 2 AND products.@sum.unitPrice == 45"] evaluateWithObject:object]];
+
+    [self assertNull:[CPPredicate predicateWithFormat:@"products.@ > 1"] message:@"an @ without a name is not an operator"];
+}
+
 - (void)testExpressionAndPredicateIsEqual
 {
     var cexp1 = [CPExpression expressionForConstantValue:2],
