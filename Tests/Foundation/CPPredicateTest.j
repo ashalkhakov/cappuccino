@@ -463,6 +463,21 @@
     [self assertNull:[CPPredicate predicateWithFormat:@"$ == 1"] message:@"a $ without a name is not a variable"];
 }
 
+- (void)testCompoundPredicateWithSubstitutionVariables
+{
+    var predicate = [CPPredicate predicateWithFormat:@"SELF > $min AND SELF < $max"],
+        substituted = [predicate predicateWithSubstitutionVariables:@{ @"min": 1, @"max": 4 }];
+
+    [self assert:CPAndPredicateType equals:[substituted compoundPredicateType]];
+    [self assert:2 equals:[[substituted subpredicates] count]];
+    [self assert:@"SELF > 1 AND SELF < 4" equals:[substituted predicateFormat]];
+    [self assert:[2, 3] equals:[[1, 2, 3, 4] filteredArrayUsingPredicate:substituted]];
+
+    substituted = [[CPPredicate predicateWithFormat:@"NOT (SELF == $one OR SELF == $other)"] predicateWithSubstitutionVariables:@{ @"one": 1, @"other": 4 }];
+
+    [self assert:[2, 3] equals:[[1, 2, 3, 4] filteredArrayUsingPredicate:substituted]];
+}
+
 - (void)testSubqueryVariableInFormatIsItsName
 {
     var predicate = [CPPredicate predicateWithFormat:@"SUBQUERY(Record1.Children, $x, $x BEGINSWITH 'Kid')[SIZE] = 2"],
