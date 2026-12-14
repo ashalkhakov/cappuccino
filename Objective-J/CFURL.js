@@ -53,10 +53,11 @@ var URL_RE = new RegExp( /* url */
         "(//)" + /* authorityRoot */
         "(" + /* authority */
             "(?:" +
+                /* The user info ends where the authority does: an @ after the first /, ? or # is the path's, the query's or the fragment's. */
                 "(" + /* userInfo */
-                    "([^:@]*)" + /* user */
+                    "([^:@/?#]*)" + /* user */
                     ":?" +
-                    "([^:@]*)" + /* password */
+                    "([^:@/?#]*)" + /* password */
                 ")?" +
                 "@" +
             ")?" +

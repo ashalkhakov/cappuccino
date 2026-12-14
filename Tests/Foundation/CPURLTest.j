@@ -161,4 +161,52 @@ var exampleProtocol = "http",
     [self assertFalse:[url isEqualToURL:url3]];
 }
 
+- (void)testAtSignInThePathIsNotTheEndOfUserInfo
+{
+    var url = [CPURL URLWithString:@"https://shop.test/odata/Products/$filter(@f)/$each?@f=1"];
+
+    [self assert:@"/odata/Products/$filter(@f)/$each" equals:[url path]];
+    [self assert:@"shop.test" equals:[url host]];
+    [self assert:nil equals:[url user]];
+    [self assert:nil equals:[url password]];
+
+    url = [CPURL URLWithString:@"https://shop.test/a:b@c/d"];
+
+    [self assert:@"/a:b@c/d" equals:[url path]];
+    [self assert:@"shop.test" equals:[url host]];
+    [self assert:nil equals:[url user]];
+
+    url = [CPURL URLWithString:@"https://shop.test:8080/a@b"];
+
+    [self assert:@"/a@b" equals:[url path]];
+    [self assert:@"shop.test" equals:[url host]];
+    [self assert:8080 equals:[url port]];
+
+    // In the query and the fragment too.
+    url = [CPURL URLWithString:@"https://shop.test?x=a@b#c@d"];
+
+    [self assert:@"shop.test" equals:[url host]];
+    [self assert:nil equals:[url user]];
+    [self assert:@"c@d" equals:[url fragment]];
+
+    // Without an authority.
+    [self assert:@"/odata/$filter(@f)/x" equals:[[CPURL URLWithString:@"/odata/$filter(@f)/x"] path]];
+}
+
+- (void)testUserInfoBeforeAPathWithAnAtSign
+{
+    var url = [CPURL URLWithString:@"https://user:pw@shop.test/a@b/c"];
+
+    [self assert:@"user" equals:[url user]];
+    [self assert:@"pw" equals:[url password]];
+    [self assert:@"shop.test" equals:[url host]];
+    [self assert:@"/a@b/c" equals:[url path]];
+
+    url = [CPURL URLWithString:@"https://user@shop.test:8080/p?q=a@b"];
+
+    [self assert:@"user" equals:[url user]];
+    [self assert:@"shop.test" equals:[url host]];
+    [self assert:@"/p" equals:[url path]];
+}
+
 @end
