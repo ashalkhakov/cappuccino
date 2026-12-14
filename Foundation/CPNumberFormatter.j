@@ -79,7 +79,7 @@ var NumberRegex = new RegExp('(-)?(\\d*)(\\.(\\d*))?');
         _minimumFractionDigits = 0;
         _maximumFractionDigits = 0;
         _groupingSeparator = @",";
-        _generatesDecimalNumbers = YES;
+        _generatesDecimalNumbers = NO;
         _minimum = nil;
         _maximum = nil;
 
