@@ -23,6 +23,7 @@
 @import "CPDate.j"
 @import "CPDictionary.j"
 @import "CPException.j"
+@import "CPNumber.j"
 @import "CPString.j"
 @import "_CPExpression.j"
 
@@ -170,6 +171,28 @@ var CPSelectorNameKey   = @"CPSelectorName",
 
 @end
 
+// What a function computes with: a number object, a CPDecimalNumber, is not a JavaScript
+// number, and + would join its text to the other operand's. As in Cocoa, where the functions
+// compute with doubles, it is taken by its value.
+var CPPredicateNumber = function(aNumber)
+{
+    if (aNumber !== null && typeof aNumber === "object" && aNumber.isa && [aNumber isKindOfClass:[CPNumber class]])
+        return [aNumber doubleValue];
+
+    return aNumber;
+};
+
+var CPPredicateNumbers = function(numbers)
+{
+    var count = numbers.length,
+        values = new Array(count);
+
+    while (count--)
+        values[count] = CPPredicateNumber(numbers[count]);
+
+    return values;
+};
+
 // Built-in functions
 @implementation CPPredicateUtilities : CPObject
 {
@@ -181,7 +204,7 @@ var CPSelectorNameKey   = @"CPSelectorName",
         count = parameters.length;
 
     while (count--)
-        sum += parameters[count];
+        sum += CPPredicateNumber(parameters[count]);
 
     return sum;
 }
@@ -228,37 +251,37 @@ var CPSelectorNameKey   = @"CPSelectorName",
 
 + (float)add:(int)n to:(int)m
 {
-    return n + m;
+    return CPPredicateNumber(n) + CPPredicateNumber(m);
 }
 
 + (float)from:(int)n substract:(int)m
 {
-    return n - m;
+    return CPPredicateNumber(n) - CPPredicateNumber(m);
 }
 
 + (float)multiply:(float)n by:(int)m
 {
-    return n * m;
+    return CPPredicateNumber(n) * CPPredicateNumber(m);
 }
 
 + (float)divide:(float)n by:(float)m
 {
-    return n / m;
+    return CPPredicateNumber(n) / CPPredicateNumber(m);
 }
 
 + (float)sqrt:(float)n
 {
-    return SQRT(n);
+    return SQRT(CPPredicateNumber(n));
 }
 
 + (float)raise:(float)num to:(int)power
 {
-    return POW(num, power);
+    return POW(CPPredicateNumber(num), CPPredicateNumber(power));
 }
 
 + (float)abs:(float)num
 {
-    return ABS(num);
+    return ABS(CPPredicateNumber(num));
 }
 
 + (CPDate)now:(id)_
@@ -273,27 +296,27 @@ var CPSelectorNameKey   = @"CPSelectorName",
 
 + (float)exp:(float)num
 {
-    return EXP(num);
+    return EXP(CPPredicateNumber(num));
 }
 
 + (float)ceiling:(float)num
 {
-    return CEIL(num);
+    return CEIL(CPPredicateNumber(num));
 }
 
 + (int)random:(int)num
 {
-    return ROUND(RAND() * num);
+    return ROUND(RAND() * CPPredicateNumber(num));
 }
 
 + (int)modulus:(int)n by:(int)m
 {
-    return n % m;
+    return CPPredicateNumber(n) % CPPredicateNumber(m);
 }
 
 + (float)chs:(int)num
 {
-    return -num;
+    return -CPPredicateNumber(num);
 }
 
 @end
