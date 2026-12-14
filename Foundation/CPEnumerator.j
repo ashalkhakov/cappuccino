@@ -27,8 +27,8 @@
     @ingroup foundation
     @brief Defines an interface for enumerators.
 
-    CPEnumerator is a superclass (with useless method bodies)
-    that defines an interface for subclasses to follow. The purpose of an
+    CPEnumerator is a superclass that defines an interface for subclasses
+    to follow: a subclass implements -nextObject. The purpose of an
     enumerator is to be a convenient system for traversing over the elements
     of a collection of objects.
 */
@@ -44,12 +44,19 @@
 }
 
 /*!
-    Returns all objects in the collection in an array.
-    No particular ordering is guaranteed.
+    Returns the objects the enumerator has not given yet, in the order
+    -nextObject gives them, and leaves the enumerator exhausted.
 */
 - (CPArray)allObjects
 {
-    return [];
+    var objects = [],
+        object;
+
+    // Not a falsy test: 0 and the empty string are objects of a collection.
+    while ((object = [self nextObject]) != nil)
+        objects.push(object);
+
+    return objects;
 }
 
 @end
