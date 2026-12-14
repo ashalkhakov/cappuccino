@@ -469,7 +469,8 @@ var CPDictionaryMaxDescriptionRecursion = 10;
         if (lhsObject === rhsObject)
             continue;
 
-        if (lhsObject && lhsObject.isa && rhsObject && rhsObject.isa && [lhsObject respondsToSelector:@selector(isEqual:)] && [lhsObject isEqual:rhsObject])
+        // Not a falsy test: 0, NO and the empty string are objects, and may be equal to one that is not identical to them.
+        if (lhsObject != nil && lhsObject.isa && rhsObject != nil && rhsObject.isa && [lhsObject respondsToSelector:@selector(isEqual:)] && [lhsObject isEqual:rhsObject])
             continue;
 
         return NO;
