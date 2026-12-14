@@ -169,6 +169,11 @@ var NumberRegex = new RegExp('(-)?(\\d*)(\\.(\\d*))?');
 
 - (CPNumber)numberFromString:(CPString)aString
 {
+    aString = [self _stringByRemovingGroupingSeparatorsFromString:aString];
+
+    if (aString === nil)
+        return _generatesDecimalNumbers ? [CPDecimalNumber notANumber] : NaN;
+
     if (_generatesDecimalNumbers)
         return [CPDecimalNumber decimalNumberWithString:aString];
     else
@@ -293,6 +298,36 @@ var NumberRegex = new RegExp('(-)?(\\d*)(\\.(\\d*))?');
 }
 
 // MARK: Private
+
+/*!
+    @ignore
+    The string without the grouping separators -stringFromNumber: writes: the
+    separators of digits in groups of three. Nil if there is a separator
+    anywhere else, which is not a number.
+*/
+- (CPString)_stringByRemovingGroupingSeparatorsFromString:(CPString)aString
+{
+    if (!aString || !_groupingSeparator)
+        return aString;
+
+    if (_numberStyle !== CPNumberFormatterDecimalStyle && _numberStyle !== CPNumberFormatterCurrencyStyle && _numberStyle !== CPNumberFormatterPercentStyle)
+        return aString;
+
+    aString = aString.replace(/^\s+|\s+$/g, "");
+
+    if (aString.indexOf(_groupingSeparator) === CPNotFound)
+        return aString;
+
+    var separator = _groupingSeparator.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&"),
+        parts = aString.match(new RegExp("^(\\D*?)(\\d{1,3}(?:" + separator + "\\d{3})+)(?!\\d)(.*)$"));
+
+    if (!parts)
+        return nil;
+
+    aString = parts[1] + parts[2].split(_groupingSeparator).join("") + parts[3];
+
+    return aString.indexOf(_groupingSeparator) === CPNotFound ? aString : nil;
+}
 
 - (void)_updateNumberHandlerIfNecessary
 {
