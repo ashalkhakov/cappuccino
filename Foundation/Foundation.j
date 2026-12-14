@@ -30,6 +30,7 @@
 @import "CPCoder.j"
 @import "CPComparisonPredicate.j"
 @import "CPCompoundPredicate.j"
+@import "CPCountedSet.j"
 @import "CPData.j"
 @import "CPDate.j"
 @import "CPDateFormatter.j"
