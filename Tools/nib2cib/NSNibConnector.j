@@ -20,6 +20,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+@import <AppKit/CPCibAuxiliaryActionConnector.j>
 @import <AppKit/CPCibBindingConnector.j>
 @import <AppKit/CPCibConnector.j>
 @import <AppKit/CPCibControlConnector.j>
@@ -94,6 +95,28 @@ NIB_CONNECTION_EQUIVALENCY_TABLE = {};
 - (Class)classForKeyedArchiver
 {
     return [CPCibControlConnector class];
+}
+
+@end
+
+// A table view's double action: <action trigger="doubleAction" selector="..." target="..."/>.
+@implementation NSNibAuxiliaryActionConnector : CPCibAuxiliaryActionConnector
+{
+}
+
+- (id)initWithCoder:(CPCoder)aCoder
+{
+    self = [self NS_initWithCoder:aCoder];
+
+    if (self)
+        _trigger = [aCoder decodeObjectForKey:@"NSTrigger"];
+
+    return self;
+}
+
+- (Class)classForKeyedArchiver
+{
+    return [CPCibAuxiliaryActionConnector class];
 }
 
 @end
