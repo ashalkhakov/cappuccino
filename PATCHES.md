@@ -35,6 +35,7 @@ pinned commit of `patched`.
 | `fix/decimal-number-equals-number` | a `CPDecimalNumber` and a plain number of its value are `-isEqual:`; their UIDs stay apart, so with `fix/set-member-search` a set still keeps both | — | not sent |
 | `fix/sort-descriptor-compare` | `-sortUsingDescriptors:` asks a `CPSortDescriptor` subclass that overrides `-compareObject:withObject:` | — | not sent |
 | `fix/url-path-at-sign` | an `@` in a URL's path, query or fragment is not the end of its user info (`-[CPURL path]`, `-host`); in `Objective-J/CFURL.js`, so the Node runtime `@objj/runtime` needs the same change | — | not sent |
+| `fix/dictionary-equal-falsy-values` | `-[CPDictionary isEqualToDictionary:]` asks a value of 0, NO or the empty string whether it is equal to the other dictionary's | — | not sent |
 
 ## Adding a fix
 
