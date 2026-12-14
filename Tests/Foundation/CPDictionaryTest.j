@@ -528,4 +528,27 @@
     [self assert:0 equals:emptyEntries.length message:@"Spread on an empty dictionary should produce an empty array"];
 }
 
+- (void)testIsEqualToDictionaryWithFalsyValuesEqualToObjects
+{
+    // 0, NO and the empty string are values as any other: equal to an object that says it is equal to them.
+    [self assertTrue:[@{ @"a": [EqualToAnything new] } isEqualToDictionary:@{ @"a": 0 }]];
+    [self assertTrue:[@{ @"a": [EqualToAnything new] } isEqualToDictionary:@{ @"a": @"" }]];
+    [self assertTrue:[@{ @"a": [EqualToAnything new] } isEqualToDictionary:@{ @"a": NO }]];
+    [self assertTrue:[@{ @"a": [EqualToAnything new] } isEqualToDictionary:@{ @"a": 1 }]];
+
+    [self assertTrue:[@{ @"a": 0, @"b": @"" } isEqualToDictionary:@{ @"a": 0, @"b": @"" }]];
+    [self assertFalse:[@{ @"a": 0 } isEqualToDictionary:@{ @"a": 1 }]];
+    [self assertFalse:[@{ @"a": 0 } isEqualToDictionary:@{ @"a": @"" }]];
+    [self assertFalse:[@{ @"a": 0 } isEqualToDictionary:@{ @"b": 0 }]];
+}
+
+@end
+
+@implementation EqualToAnything : CPObject
+
+- (BOOL)isEqual:(id)anObject
+{
+    return YES;
+}
+
 @end
