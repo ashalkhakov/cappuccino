@@ -1,4 +1,5 @@
 @import <Foundation/Foundation.j>
+@import <Foundation/CPDecimalNumber.j>
 
 @implementation CPPredicateTest : OJTestCase
 {
@@ -1100,6 +1101,73 @@
     {
         [[CPExpression expressionForFunction:@"lowercase:" arguments:[[CPExpression expressionForConstantValue:[CPNull null]]]] expressionValueWithObject:nil context:nil];
     }];
+}
+
+- (id)valueOfFunction:(CPString)aName with:(CPArray)values
+{
+    var args = [];
+
+    for (var i = 0; i < values.length; i++)
+        args.push([CPExpression expressionForConstantValue:values[i]]);
+
+    return [[CPExpression expressionForFunction:aName arguments:args] expressionValueWithObject:nil context:nil];
+}
+
+- (void)testArithmeticFunctionsWithDecimalNumbers
+{
+    var eighteen = [CPDecimalNumber decimalNumberWithString:@"18"],
+        tenth = [CPDecimalNumber decimalNumberWithString:@"0.1"],
+        minus = [CPDecimalNumber decimalNumberWithString:@"-18.5"];
+
+    // 18 + 1 was "181", the texts of the two joined.
+    [self assert:19 same:[self valueOfFunction:@"add:to:" with:[eighteen, 1]]];
+    [self assert:19 same:[self valueOfFunction:@"add:to:" with:[1, eighteen]]];
+    [self assert:36 same:[self valueOfFunction:@"add:to:" with:[eighteen, eighteen]]];
+    [self assert:17 same:[self valueOfFunction:@"from:substract:" with:[eighteen, 1]]];
+    [self assert:36 same:[self valueOfFunction:@"multiply:by:" with:[eighteen, 2]]];
+    [self assert:4.5 same:[self valueOfFunction:@"divide:by:" with:[eighteen, 4]]];
+    [self assert:3 same:[self valueOfFunction:@"modulus:by:" with:[eighteen, 5]]];
+    [self assert:19.1 same:[self valueOfFunction:@"sum:" with:[eighteen, 1, tenth]]];
+    [self assert:9.5 same:[self valueOfFunction:@"average:" with:[eighteen, 1]]];
+    [self assert:18.5 same:[self valueOfFunction:@"abs:" with:[minus]]];
+    [self assert:-18 same:[self valueOfFunction:@"chs:" with:[eighteen]]];
+    [self assert:324 same:[self valueOfFunction:@"raise:to:" with:[eighteen, 2]]];
+    [self assert:1 same:[self valueOfFunction:@"ceiling:" with:[tenth]]];
+    [self assert:SQRT(18) same:[self valueOfFunction:@"sqrt:" with:[eighteen]]];
+
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"%@ + 1 == 19", eighteen] evaluateWithObject:nil]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"price * 2 > 36.5", eighteen] evaluateWithObject:@{ @"price": [CPDecimalNumber decimalNumberWithString:@"18.5"] }]];
+}
+
+- (void)testMinAndMaxFunctionsCompareNumbers
+{
+    // As texts "10" is before "9", and 10 was the least of the two.
+    [self assert:9 same:[self valueOfFunction:@"min:" with:[10, 9]]];
+    [self assert:10 same:[self valueOfFunction:@"max:" with:[10, 9]]];
+    [self assert:-20 same:[self valueOfFunction:@"min:" with:[3, -20, 100, -3]]];
+    [self assert:100 same:[self valueOfFunction:@"max:" with:[3, -20, 100, -3]]];
+    // One argument that is a collection, as Cocoa's functions take them.
+    [self assert:9 same:[self valueOfFunction:@"min:" with:[[10, 9, 100]]]];
+    [self assert:100 same:[self valueOfFunction:@"max:" with:[[10, 9, 100]]]];
+
+    var eighteen = [CPDecimalNumber decimalNumberWithString:@"18"];
+
+    [self assert:1 same:[self valueOfFunction:@"min:" with:[eighteen, 1]]];
+    [self assert:18 same:[self valueOfFunction:@"max:" with:[eighteen, 1]]];
+    [self assert:18 same:[self valueOfFunction:@"max:" with:[1, eighteen, 2]]];
+
+    // The arguments are left in their order.
+    var values = [10, 9, 100];
+
+    [CPPredicateUtilities min:values];
+    [self assert:[10, 9, 100] equals:values];
+
+    [self assert:@"apple" equals:[self valueOfFunction:@"min:" with:[@"pear", @"apple"]]];
+}
+
+- (void)assert:(id)expected same:(id)actual
+{
+    [self assertTrue:expected === actual message:@"expected the number " + expected + @" but was " + actual + @" (" + typeof actual + @")"];
 }
 
 @end
