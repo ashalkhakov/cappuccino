@@ -203,6 +203,10 @@
    [self assertTrue:[pred evaluateWithObject:nil] message:"'" + [pred description]  + "' should be true"];
 
     pred = [[CPComparisonPredicate alloc] initWithLeftExpression:[CPExpression expressionForConstantValue:@"b"] rightExpression:[CPExpression expressionForConstantValue:@"[a-c]"] modifier:CPDirectPredicateModifier type:CPLikePredicateOperatorType options:1];
+   // LIKE has * and ? only: brackets are brackets, as in Cocoa, where this is false.
+   [self assertFalse:[pred evaluateWithObject:nil] message:"'" + [pred description]  + "' should be false"];
+
+    pred = [[CPComparisonPredicate alloc] initWithLeftExpression:[CPExpression expressionForConstantValue:@"B?"] rightExpression:[CPExpression expressionForConstantValue:@"b\\?"] modifier:CPDirectPredicateModifier type:CPLikePredicateOperatorType options:1];
    [self assertTrue:[pred evaluateWithObject:nil] message:"'" + [pred description]  + "' should be true"];
 
     pred = [[CPComparisonPredicate alloc] initWithLeftExpression:[CPExpression expressionForConstantValue:@"Aa"] rightExpression:[CPExpression expressionForConstantValue:@"ab"] modifier:CPDirectPredicateModifier type:CPLessThanPredicateOperatorType options:0];
@@ -680,6 +684,69 @@
     [self assert:[predicate1 predicateFormat] equals:@"value == nil"];
     [self assert:[predicate2 predicateFormat] equals:@"value == nil"];
     [self assert:[predicate3 predicateFormat] equals:@"value == nil"];
+}
+
+- (BOOL)string:(CPString)aString isLike:(CPString)aPattern
+{
+    return [[CPPredicate predicateWithFormat:@"SELF LIKE %@", aPattern] evaluateWithObject:aString];
+}
+
+- (void)testLikeQuestionMarkIsOneCharacter
+{
+    [self assertTrue:[self string:@"a" isLike:@"?"]];
+    [self assertFalse:[self string:@"" isLike:@"?"] message:@"? is a character, not one or none"];
+    [self assertFalse:[self string:@"ab" isLike:@"?"]];
+    [self assertTrue:[self string:@"ab" isLike:@"a?"]];
+    [self assertFalse:[self string:@"a" isLike:@"a?"]];
+}
+
+- (void)testLikeWildcardsMatchLineBreaks
+{
+    [self assertTrue:[self string:@"a\nb" isLike:@"a*b"]];
+    [self assertTrue:[self string:@"a\nb" isLike:@"a?b"]];
+    [self assertTrue:[self string:@"abc" isLike:@"*b*"]];
+    [self assertFalse:[self string:@"abc" isLike:@"ab"]];
+    [self assertFalse:[self string:@"abc" isLike:@"bc"]];
+}
+
+- (void)testLikeOtherCharactersStandForThemselves
+{
+    [self assertTrue:[self string:@"a[b]" isLike:@"a[b]"]];
+    [self assertFalse:[self string:@"ab" isLike:@"a[b]"]];
+    [self assertFalse:[self string:@"b" isLike:@"[abc]"]];
+    [self assertTrue:[self string:@"a.b" isLike:@"a.b"]];
+    [self assertFalse:[self string:@"axb" isLike:@"a.b"]];
+    [self assertTrue:[self string:@"a+b" isLike:@"a+b"]];
+    [self assertFalse:[self string:@"aab" isLike:@"a+b"]];
+    [self assertTrue:[self string:@"a(b)" isLike:@"a(b)"]];
+    [self assertTrue:[self string:@"a|b" isLike:@"a|b"]];
+    [self assertFalse:[self string:@"a" isLike:@"a|b"]];
+    [self assertTrue:[self string:@"a^$b" isLike:@"a^$b"]];
+    [self assertTrue:[self string:@"a{2}" isLike:@"a{2}"]];
+    [self assertTrue:[self string:@"a-b/c" isLike:@"a-b/c"]];
+}
+
+- (void)testLikeBackslashEscapes
+{
+    [self assertTrue:[self string:@"a*b" isLike:@"a\\*b"]];
+    [self assertFalse:[self string:@"axb" isLike:@"a\\*b"]];
+    [self assertTrue:[self string:@"a?b" isLike:@"a\\?b"]];
+    [self assertFalse:[self string:@"axb" isLike:@"a\\?b"]];
+    [self assertTrue:[self string:@"a\\b" isLike:@"a\\\\b"]];
+    [self assertTrue:[self string:@"ab" isLike:@"a\\b"] message:@"an escaped character is that character"];
+    [self assertFalse:[self string:@"a\\b" isLike:@"a\\b"]];
+
+    [self assertThrows:function()
+    {
+        [self string:@"a\\" isLike:@"a\\"];
+    }];
+}
+
+- (void)testLikeOptions
+{
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"SELF LIKE[c] %@", @"A?C*"] evaluateWithObject:@"abcdef"]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"SELF LIKE %@", @"A?C*"] evaluateWithObject:@"abcdef"]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"SELF LIKE[cd] %@", @"CAF?"] evaluateWithObject:@"caf\u00e9"]];
 }
 
 @end
