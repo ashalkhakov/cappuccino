@@ -912,7 +912,7 @@
     if (![self canAdd])
         return;
 
-    var newObject = [self automaticallyPreparesContent] ? [self newObject] : [self _defaultNewObject];
+    var newObject = [self newObject];
 
     [self addObject:newObject];
 }
@@ -926,7 +926,7 @@
     if (![self canInsert])
         return;
 
-    var newObject = [self automaticallyPreparesContent] ? [self newObject] : [self _defaultNewObject],
+    var newObject = [self newObject],
         lastSelectedIndex = [_selectionIndexes lastIndex];
 
     if (lastSelectedIndex !== CPNotFound)
