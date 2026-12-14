@@ -230,6 +230,34 @@
     [self assert:[[[_arrayController arrangedObjects] lastObject] class] equals:[Department class]];
 }
 
+- (void)testAddAndInsertAskForNewObject
+{
+    // -add: and -insert: make their object with -newObject, whether the controller prepares its content or not.
+    var prepares = [NO, YES];
+
+    for (var i = 0; i < prepares.length; i++)
+    {
+        var controller = [[NewObjectCountingArrayController alloc] initWithContent:[]];
+
+        [controller setAutomaticallyPreparesContent:prepares[i]];
+
+        [controller add:nil];
+        [self assert:1 equals:[controller newObjectCount] message:@"-add: asks for -newObject"];
+        [self assert:@"made" equals:[[[controller arrangedObjects] lastObject] objectForKey:@"name"]];
+
+        [controller insert:nil];
+        [self assert:2 equals:[controller newObjectCount] message:@"-insert: asks for -newObject"];
+        [self assert:2 equals:[[controller arrangedObjects] count]];
+        [self assert:@"made" equals:[[[controller arrangedObjects] objectAtIndex:0] objectForKey:@"name"]];
+
+        [controller setSelectionIndexes:[CPIndexSet indexSet]];
+        [controller setAvoidsEmptySelection:NO];
+        [controller setSelectionIndexes:[CPIndexSet indexSet]];
+        [controller insert:nil];
+        [self assert:3 equals:[controller newObjectCount] message:@"-insert: without a selection asks for -newObject"];
+    }
+}
+
 - (void)testInsert
 {
     _contentArray = [];
@@ -1213,6 +1241,20 @@
 @end
 
 var countGetName;
+
+@implementation NewObjectCountingArrayController : CPArrayController
+{
+    int _newObjectCount @accessors(property=newObjectCount);
+}
+
+- (id)newObject
+{
+    _newObjectCount = (_newObjectCount || 0) + 1;
+
+    return @{ @"name": @"made" };
+}
+
+@end
 
 @implementation Employee : CPObject
 {
