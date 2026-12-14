@@ -26,6 +26,7 @@
 
 @import "CPCibBindingConnector.j"
 @import "CPCibConnector.j"
+@import "CPCibAuxiliaryActionConnector.j"
 @import "CPCibControlConnector.j"
 @import "CPCibHelpConnector.j"
 @import "CPCibOutletConnector.j"
