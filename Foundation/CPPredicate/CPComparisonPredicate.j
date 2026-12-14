@@ -337,7 +337,7 @@
                                                                 rhs = rhs.stripDiacritics();
                                                             }
                                                             var commut = (_options & CPCaseInsensitivePredicateOption) ? "i":"",
-                                                                reg = new RegExp("^" + rhs.escapeForRegExp() + "$",commut);
+                                                                reg = new RegExp(CPLikePatternRegExpSource(rhs), commut);
                                                             return reg.test(lhs);
 
         case CPBeginsWithPredicateOperatorType:             var range = CPMakeRange(0, MIN([lhs length], [rhs length]));
@@ -451,6 +451,43 @@
 
 @end
 
+/*
+    The regular expression a LIKE pattern is: * is any run of characters and ? any one
+    character, a line break among them; a backslash makes the character after it stand
+    for itself; every other character stands for itself, those a regular expression
+    reads otherwise included.
+*/
+var CPLikePatternRegExpSource = function(/*CPString*/ aPattern)
+{
+    var result = "^",
+        length = aPattern.length;
+
+    for (var i = 0; i < length; i++)
+    {
+        var character = aPattern.charAt(i);
+
+        if (character === "*")
+            result += "[\\s\\S]*";
+        else if (character === "?")
+            result += "[\\s\\S]";
+        else
+        {
+            if (character === "\\")
+            {
+                if (i + 1 >= length)
+                    [CPException raise:CPInvalidArgumentException reason:@"The backslash is a wildcard char, and cannot appear unescaped at the end of a string."];
+
+                character = aPattern.charAt(++i);
+            }
+
+            result += character.replace(/[.*+?^${}()|[\]\\\/-]/, "\\$&");
+        }
+    }
+
+    return result + "$";
+};
+
+// Not what LIKE is read with any more (see above); kept for the code that uses it.
 var source = ['*','?','(',')','{','}','.','+','|','/','$','^'],
     dest = ['.*','.?','\\(','\\)','\\{','\\}','\\.','\\+','\\|','\\/','\\$','\\^'];
 
