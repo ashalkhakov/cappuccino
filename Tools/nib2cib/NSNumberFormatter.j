@@ -22,6 +22,17 @@
 
 @import <Foundation/CPNumberFormatter.j>
 
+// NSNumberFormatterRoundingMode, in the order of its values.
+var NSNumberFormatterRoundingModes = [
+        CPNumberFormatterRoundCeiling,
+        CPNumberFormatterRoundFloor,
+        CPNumberFormatterRoundDown,
+        CPNumberFormatterRoundUp,
+        CPNumberFormatterRoundHalfEven,
+        CPNumberFormatterRoundHalfDown,
+        CPNumberFormatterRoundHalfUp
+    ];
+
 @implementation CPNumberFormatter (NSCoding)
 
 - (id)NS_initWithCoder:(CPCoder)aCoder
@@ -40,6 +51,31 @@
 
         if ([attributes containsKey:@"maximum"])
             [self setMaximum:[attributes valueForKey:@"maximum"]];
+
+        // After the style, which sets fraction digits of its own.
+        if ([attributes containsKey:@"minimumFractionDigits"])
+            [self setMinimumFractionDigits:[attributes valueForKey:@"minimumFractionDigits"]];
+
+        if ([attributes containsKey:@"maximumFractionDigits"])
+            [self setMaximumFractionDigits:[attributes valueForKey:@"maximumFractionDigits"]];
+
+        if ([attributes containsKey:@"roundingMode"])
+            [self setRoundingMode:NSNumberFormatterRoundingModes[[attributes valueForKey:@"roundingMode"]]];
+
+        // A CPNumberFormatter groups if it has a separator.
+        if ([attributes containsKey:@"usesGroupingSeparator"] && ![attributes valueForKey:@"usesGroupingSeparator"])
+            [self setGroupingSeparator:@""];
+        else if ([attributes containsKey:@"groupingSeparator"])
+            [self setGroupingSeparator:[attributes valueForKey:@"groupingSeparator"]];
+
+        if ([attributes containsKey:@"currencyCode"])
+            [self setCurrencyCode:[attributes valueForKey:@"currencyCode"]];
+
+        if ([attributes containsKey:@"currencySymbol"])
+            [self setCurrencySymbol:[attributes valueForKey:@"currencySymbol"]];
+
+        // Off in a nib that does not say, as in a new NSNumberFormatter.
+        [self setGeneratesDecimalNumbers:!![attributes valueForKey:@"generatesDecimalNumbers"]];
     }
 
     return self;
