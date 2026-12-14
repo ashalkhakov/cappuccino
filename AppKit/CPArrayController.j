@@ -764,6 +764,7 @@
 
     // Allow handlesContentAsCompoundValue reverse sets to trigger.
     [[CPBinder getBinding:@"contentArray" forObject:self] _contentArrayDidChange];
+    [self _contentSetDidAddObjects:[object]];
 
     _disableSetContent = NO;
 
@@ -839,6 +840,7 @@
     [_contentObject addObject:anObject];
     // Allow handlesContentAsCompoundValue reverse sets to trigger.
     [[CPBinder getBinding:@"contentArray" forObject:self] _contentArrayDidChange];
+    [self _contentSetDidAddObjects:[anObject]];
 
     _disableSetContent = NO;
 
@@ -883,6 +885,7 @@
     [_contentObject removeObject:object];
     // Allow handlesContentAsCompoundValue reverse sets to trigger.
     [[CPBinder getBinding:@"contentArray" forObject:self] _contentArrayDidChange];
+    [self _contentSetDidRemoveObjects:[object]];
 
     _disableSetContent = NO;
 
@@ -968,7 +971,8 @@
 
     var arrangedObjects = [self arrangedObjects],
         position = CPNotFound,
-        newSelectionIndexes = [_selectionIndexes copy];
+        newSelectionIndexes = [_selectionIndexes copy],
+        removedObjects = [];
 
     [anIndexSet enumerateIndexesWithOptions:CPEnumerationReverse
                                  usingBlock:function(anIndex)
@@ -989,6 +993,7 @@
                 [_contentObject removeObjectAtIndex:contentIndex];
             }
             [arrangedObjects removeObjectAtIndex:anIndex];
+            removedObjects.push(object);
 
             if (!_avoidsEmptySelection || [newSelectionIndexes count] > 1)
             {
@@ -1001,6 +1006,7 @@
 
     // Allow handlesContentAsCompoundValue reverse sets to trigger.
     [[CPBinder getBinding:@"contentArray" forObject:self] _contentArrayDidChange];
+    [self _contentSetDidRemoveObjects:removedObjects];
     _disableSetContent = NO;
 
     // This will automatically handle the avoidsEmptySelection case.
@@ -1028,6 +1034,7 @@
     [self setContent:contentArray];
     // Allow handlesContentAsCompoundValue reverse sets to trigger.
     [[CPBinder getBinding:@"contentArray" forObject:self] _contentArrayDidChange];
+    [self _contentSetDidAddObjects:objects];
 }
 
 /*!
@@ -1052,6 +1059,7 @@
     [_contentObject removeObjectsInArray:objects];
     // Allow handlesContentAsCompoundValue reverse sets to trigger.
     [[CPBinder getBinding:@"contentArray" forObject:self] _contentArrayDidChange];
+    [self _contentSetDidRemoveObjects:objects];
 
     _disableSetContent = NO;
 
@@ -1081,6 +1089,25 @@
      [self didChangeValueForKey:@"content"];
 }
 
+/*
+    The controller has put objects into its content, or taken them out of it: a set the
+    content is bound to has them added or removed too. Sent while _disableSetContent is
+    set, since the controller has its content and its arranged objects right already.
+    @ignore
+*/
+- (void)_contentSetDidAddObjects:(CPArray)objects
+{
+    [[CPBinder getBinding:@"contentSet" forObject:self] _contentSetDidAddObjects:objects];
+}
+
+/*!
+    @ignore
+*/
+- (void)_contentSetDidRemoveObjects:(CPArray)objects
+{
+    [[CPBinder getBinding:@"contentSet" forObject:self] _contentSetDidRemoveObjects:objects];
+}
+
 /*!
     Returns a BOOL indicating whether an object can be inserted into the controller's collection.
     @return BOOL - YES if an object can be inserted, otherwise NO.
@@ -1098,6 +1125,9 @@
 {
     if (aBinding == @"contentArray")
         return [_CPArrayControllerContentBinder class];
+
+    if (aBinding == @"contentSet")
+        return [_CPArrayControllerContentSetBinder class];
 
     return [super _binderClassForBinding:aBinding];
 }
@@ -1181,6 +1211,83 @@
         [self reverseSetValueFor:@"contentArray"];
         [self unsuppressSpecificNotificationFromObject:destination keyPath:keyPath];
     }
+}
+
+@end
+
+/*
+    The binding of an array controller's content to a set, a to-many relationship of a model
+    object. The controller shows a copy of the set as an array, so what is added to or removed
+    from the controller is added to or removed from the model's set here, through the
+    model's key-value coding (add<Key>Object:, remove<Key>Object:, or set<Key>:).
+*/
+@implementation _CPArrayControllerContentSetBinder : CPBinder
+
+- (void)_contentSetDidAddObjects:(CPArray)objects
+{
+    [self _changeObservedSetAdding:objects removing:nil];
+}
+
+- (void)_contentSetDidRemoveObjects:(CPArray)objects
+{
+    [self _changeObservedSetAdding:nil removing:objects];
+}
+
+- (void)_changeObservedSetAdding:(CPArray)added removing:(CPArray)removed
+{
+    var destination = [_info objectForKey:CPObservedObjectKey],
+        keyPath = [_info objectForKey:CPObservedKeyPathKey];
+
+    // The controller has made the change in its own content: what the model says of it is not news.
+    [self suppressSpecificNotificationFromObject:destination keyPath:keyPath];
+
+    if ([self handlesContentAsCompoundValue])
+    {
+        // The set was made of a compound value by a value transformer: the whole value is made again.
+        [self reverseSetValueFor:@"contentSet"];
+    }
+    else
+    {
+        var set = [self _observedMutableSet];
+
+        for (var index = 0, count = [added count]; index < count; index++)
+            [set addObject:added[index]];
+
+        for (var index = 0, count = [removed count]; index < count; index++)
+            [set removeObject:removed[index]];
+    }
+
+    [self unsuppressSpecificNotificationFromObject:destination keyPath:keyPath];
+}
+
+/*
+    The set of the model, to be changed through the object that has it. Bound to a
+    controller's selection, that is the one selected object; with none or several selected
+    there is no one set to change.
+*/
+- (CPMutableSet)_observedMutableSet
+{
+    var owner = [_info objectForKey:CPObservedObjectKey],
+        key = [_info objectForKey:CPObservedKeyPathKey],
+        dotIndex = key.lastIndexOf(".");
+
+    if (dotIndex !== CPNotFound)
+    {
+        owner = [owner valueForKeyPath:key.substring(0, dotIndex)];
+        key = key.substring(dotIndex + 1);
+    }
+
+    if ([owner isKindOfClass:CPControllerSelectionProxy])
+    {
+        var selectedObjects = [owner._controller selectedObjects];
+
+        owner = [selectedObjects count] === 1 ? selectedObjects[0] : nil;
+    }
+
+    if (owner == nil || CPIsControllerMarker(owner))
+        return nil;
+
+    return [owner mutableSetValueForKey:key];
 }
 
 @end
