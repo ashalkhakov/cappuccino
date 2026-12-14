@@ -19,6 +19,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+@import <Foundation/CPPredicate.j>
 @import <Foundation/CPString.j>
 @import <Foundation/CPDecimalNumber.j>
 
@@ -530,6 +531,65 @@
     dcmn2 = [CPDecimalNumber decimalNumberWithString:@"54e123"];
     c = [dcmn1 compare:dcmn2];
     [self assert:c equals:CPOrderedSame message:"compare: - same"];
+}
+
+- (void)testEqualToAPlainNumberOfTheSameValue
+{
+    var eighteen = [CPDecimalNumber decimalNumberWithString:@"18"],
+        half = [CPDecimalNumber decimalNumberWithString:@"18.50"],
+        small = [CPDecimalNumber decimalNumberWithString:@"0.0000001"];
+
+    [self assertTrue:[eighteen isEqual:18] message:@"a decimal 18 is equal to 18"];
+    [self assertTrue:[18 isEqual:eighteen] message:@"18 is equal to a decimal 18"];
+    [self assertTrue:[eighteen isEqualToNumber:18]];
+    [self assertTrue:[18 isEqualToNumber:eighteen]];
+    [self assertTrue:[half isEqual:18.5]];
+    [self assertTrue:[18.5 isEqual:half]];
+    [self assertTrue:[small isEqual:1e-7]];
+    [self assertTrue:[[CPDecimalNumber zero] isEqual:0]];
+    [self assertTrue:[[CPDecimalNumber one] isEqual:YES]];
+    [self assertTrue:[YES isEqual:[CPDecimalNumber one]]];
+
+    [self assertFalse:[eighteen isEqual:19]];
+    [self assertFalse:[19 isEqual:eighteen]];
+    [self assertFalse:[half isEqual:18]];
+    [self assertFalse:[eighteen isEqual:@"18"]];
+    [self assertFalse:[[CPDecimalNumber notANumber] isEqual:18]];
+
+    // More digits than a plain number keeps: equal to no plain number.
+    [self assertFalse:[[CPDecimalNumber decimalNumberWithString:@"0.1000000000000000000001"] isEqual:0.1]];
+
+    // Decimals are equal by their value, as before.
+    [self assertTrue:[eighteen isEqual:[CPDecimalNumber decimalNumberWithString:@"18.0"]]];
+    [self assertFalse:[eighteen isEqual:half]];
+    [self assertTrue:[[CPDecimalNumber decimalNumberWithString:@"0.1000000000000000000001"] isEqual:[CPDecimalNumber decimalNumberWithString:@"0.1000000000000000000001"]]];
+    [self assertFalse:[[CPDecimalNumber decimalNumberWithString:@"0.1000000000000000000001"] isEqual:[CPDecimalNumber decimalNumberWithString:@"0.1000000000000000000002"]]];
+    [self assertTrue:[[CPDecimalNumber notANumber] isEqual:[CPDecimalNumber notANumber]]];
+}
+
+- (void)testFoundAsAPlainNumberOfTheSameValue
+{
+    var eighteen = [CPDecimalNumber decimalNumberWithString:@"18"];
+
+    [self assertTrue:[[18, 19] containsObject:eighteen]];
+    [self assert:1 equals:[[19, eighteen] indexOfObject:18]];
+    [self assert:@"a" equals:[@{ 18: @"a" } objectForKey:eighteen]];
+
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"SELF == 18"] evaluateWithObject:eighteen]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"SELF IN %@", [17, 18]] evaluateWithObject:eighteen]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"SELF == 19"] evaluateWithObject:eighteen]];
+}
+
+- (void)testCompareWithAPlainNumber
+{
+    var eighteen = [CPDecimalNumber decimalNumberWithString:@"18"];
+
+    [self assert:CPOrderedSame equals:[18 compare:eighteen]];
+    [self assert:CPOrderedSame equals:[eighteen compare:18]];
+    [self assert:CPOrderedDescending equals:[19 compare:eighteen]];
+    [self assert:CPOrderedAscending equals:[5 compare:eighteen]];
+    [self assert:CPOrderedAscending equals:[eighteen compare:18.5]];
+    [self assert:CPOrderedDescending equals:[eighteen compare:5]];
 }
 
 - (void)testStringValue
