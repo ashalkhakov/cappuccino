@@ -23,6 +23,17 @@ pinned commit of `patched`.
 | `fix/url-query` | `-[CPURL query]` | — | not sent |
 | `fix/http-status-string` | `+[CPHTTPURLResponse localizedStringForStatusCode:]` | — | not sent |
 | `fix/predicate-with-block` | `+[CPPredicate predicateWithBlock:]` | — | not sent |
+| `fix/enumerator-all-objects` | `-[CPEnumerator allObjects]` answers the objects `-nextObject` has left, for any enumerator | — | not sent |
+| `fix/data-coding` | `CPData` can be archived (by its raw string, under `CP.rawString`) | — | not sent |
+| `fix/function-expression-archiving` | a built-in function's expression can be archived: a constant value that is a class (`CPPredicateUtilities`) is archived by its name | — | not sent |
+| `fix/array-controller-new-object` | `-[CPArrayController add:]` and `-insert:` always ask for `-newObject` (breaking) | — | not sent |
+| `fix/array-controller-content-set` | an array controller bound by `contentSet` adds to and removes from the model's set (`-mutableSetValueForKey:`), of a selection's one object too | — | not sent |
+| `fix/foundation-imports-counted-set` | `Foundation.j` imports `CPCountedSet` | — | not sent |
+| `fix/function-uppercase-lowercase` | the `uppercase:` and `lowercase:` functions of `CPExpression` | — | not sent |
+| `fix/function-decimal-arguments` | an expression's arithmetic functions take a `CPDecimalNumber` by its value (`add:to:` of 18 and 1 was "181"); `min:` and `max:` compare numbers, not their texts | — | not sent |
+| `fix/predicate-like` | LIKE as NSPredicate reads it: `?` is one character, `*` and `?` match line breaks, a backslash escapes, everything else is literal (breaking: no character classes) | — | not sent |
+| `fix/decimal-number-equals-number` | a `CPDecimalNumber` and a plain number of its value are `-isEqual:`; their UIDs stay apart, so with `fix/set-member-search` a set still keeps both | — | not sent |
+| `fix/sort-descriptor-compare` | `-sortUsingDescriptors:` asks a `CPSortDescriptor` subclass that overrides `-compareObject:withObject:` | — | not sent |
 
 ## Adding a fix
 
