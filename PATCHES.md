@@ -36,6 +36,7 @@ pinned commit of `patched`.
 | `fix/sort-descriptor-compare` | `-sortUsingDescriptors:` asks a `CPSortDescriptor` subclass that overrides `-compareObject:withObject:` | — | not sent |
 | `fix/url-path-at-sign` | an `@` in a URL's path, query or fragment is not the end of its user info (`-[CPURL path]`, `-host`); in `Objective-J/CFURL.js`, so the Node runtime `@objj/runtime` needs the same change | — | not sent |
 | `fix/dictionary-equal-falsy-values` | `-[CPDictionary isEqualToDictionary:]` asks a value of 0, NO or the empty string whether it is equal to the other dictionary's | — | not sent |
+| `fix/nib2cib-double-action` | nib2cib carries a table view's double action and its target (a XIB's `<action trigger="doubleAction">`, compiled to an `NSNibAuxiliaryActionConnector`) into the cib as a `CPCibAuxiliaryActionConnector`, where it stopped with "Could not find bundle" | — | not sent |
 
 ## Adding a fix
 
