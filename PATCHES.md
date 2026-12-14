@@ -37,6 +37,10 @@ pinned commit of `patched`.
 | `fix/url-path-at-sign` | an `@` in a URL's path, query or fragment is not the end of its user info (`-[CPURL path]`, `-host`); in `Objective-J/CFURL.js`, so the Node runtime `@objj/runtime` needs the same change | — | not sent |
 | `fix/dictionary-equal-falsy-values` | `-[CPDictionary isEqualToDictionary:]` asks a value of 0, NO or the empty string whether it is equal to the other dictionary's | — | not sent |
 | `fix/nib2cib-double-action` | nib2cib carries a table view's double action and its target (a XIB's `<action trigger="doubleAction">`, compiled to an `NSNibAuxiliaryActionConnector`) into the cib as a `CPCibAuxiliaryActionConnector`, where it stopped with "Could not find bundle" | — | not sent |
+| `fix/number-formatter-grouping` | `-[CPNumberFormatter numberFromString:]` reads the grouping separators the formatter writes ("61,000" is 61000); a separator out of its place is not a number | — | not sent |
+| `fix/number-formatter-generates-decimal-numbers` | a new `CPNumberFormatter` generates plain numbers, as a new `NSNumberFormatter` does | **yes**: code that wants a `CPDecimalNumber` from a formatter sets `generatesDecimalNumbers` | not sent |
+| `fix/nib2cib-number-formatter` | nib2cib carries a number formatter's fraction digits, rounding mode, `generatesDecimalNumbers`, grouping separator (empty when `usesGroupingSeparator` is off) and currency code and symbol, where it read only the style and the bounds | — | not sent |
+| `fix/return-in-text-field-default-button` | the Return that ends the editing of a table view's cell, or that a text field's action takes, does not press the window's default button as well | **yes**: a text field's action that relied on the default button being pressed after it does the button's work itself | not sent |
 
 ## Adding a fix
 
