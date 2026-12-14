@@ -216,12 +216,29 @@ var CPPredicateNumbers = function(numbers)
 
 + (float)min:(CPArray)parameters
 {
-    return parameters.sort()[0];
+    var values = CPPredicateNumbers(parameters),
+        count = values.length,
+        min = values[0];
+
+    // Compared as what they are: Array's sort() compares the texts, and "10" is before "9".
+    while (count-- > 1)
+        if ([values[count] compare:min] === CPOrderedAscending)
+            min = values[count];
+
+    return min;
 }
 
 + (float)max:(CPArray)parameters
 {
-    return parameters.sort()[parameters.length - 1];
+    var values = CPPredicateNumbers(parameters),
+        count = values.length,
+        max = values[0];
+
+    while (count-- > 1)
+        if ([values[count] compare:max] === CPOrderedDescending)
+            max = values[count];
+
+    return max;
 }
 
 + (float)average:(CPArray)parameters

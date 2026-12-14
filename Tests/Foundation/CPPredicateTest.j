@@ -719,6 +719,32 @@
     [self assertTrue:[[CPPredicate predicateWithFormat:@"price * 2 > 36.5", eighteen] evaluateWithObject:@{ @"price": [CPDecimalNumber decimalNumberWithString:@"18.5"] }]];
 }
 
+- (void)testMinAndMaxFunctionsCompareNumbers
+{
+    // As texts "10" is before "9", and 10 was the least of the two.
+    [self assert:9 same:[self valueOfFunction:@"min:" with:[10, 9]]];
+    [self assert:10 same:[self valueOfFunction:@"max:" with:[10, 9]]];
+    [self assert:-20 same:[self valueOfFunction:@"min:" with:[3, -20, 100, -3]]];
+    [self assert:100 same:[self valueOfFunction:@"max:" with:[3, -20, 100, -3]]];
+    // One argument that is a collection, as Cocoa's functions take them.
+    [self assert:9 same:[self valueOfFunction:@"min:" with:[[10, 9, 100]]]];
+    [self assert:100 same:[self valueOfFunction:@"max:" with:[[10, 9, 100]]]];
+
+    var eighteen = [CPDecimalNumber decimalNumberWithString:@"18"];
+
+    [self assert:1 same:[self valueOfFunction:@"min:" with:[eighteen, 1]]];
+    [self assert:18 same:[self valueOfFunction:@"max:" with:[eighteen, 1]]];
+    [self assert:18 same:[self valueOfFunction:@"max:" with:[1, eighteen, 2]]];
+
+    // The arguments are left in their order.
+    var values = [10, 9, 100];
+
+    [CPPredicateUtilities min:values];
+    [self assert:[10, 9, 100] equals:values];
+
+    [self assert:@"apple" equals:[self valueOfFunction:@"min:" with:[@"pear", @"apple"]]];
+}
+
 - (void)assert:(id)expected same:(id)actual
 {
     [self assertTrue:expected === actual message:@"expected the number " + expected + @" but was " + actual + @" (" + typeof actual + @")"];
