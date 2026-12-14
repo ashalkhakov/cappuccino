@@ -5318,6 +5318,11 @@ Your delegate can implement this method to avoid subclassing the tableview to ad
 
     [self _unregisterForEndEditingNote:textField];
 
+    // The Return that ends the editing of a cell is spent on that, as in Cocoa: it does not
+    // press the window's default button as well.
+    if ([[aNote userInfo] objectForKey:@"CPTextMovement"] === CPReturnTextMovement)
+        [[self window] _temporarilyDisableKeyEquivalentForDefaultButton];
+
     if (!_isViewBased)
     {
         [self _setEditingState:NO forView:textField];

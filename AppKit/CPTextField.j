@@ -1280,10 +1280,23 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 
         // If there is no target action, or the sendAction call returns
         // success.
-        if (![self action] || [self sendAction:[self action] to:[self target]])
+        var action = [self action],
+            actionWasTaken = action && [self sendAction:action to:[self target]];
+
+        if (!action || actionWasTaken)
         {
             [self selectAll:nil];
         }
+
+        // As in Cocoa, a Return that somebody took the action of is spent: the window's
+        // default button gets it only from a text field with nobody to tell.
+        if (actionWasTaken)
+            [[self window] _temporarilyDisableKeyEquivalentForDefaultButton];
+    }
+    else
+    {
+        // A value that is refused stays to be mended, and nothing is pressed with it.
+        [[self window] _temporarilyDisableKeyEquivalentForDefaultButton];
     }
 
     [[[self window] platformWindow] _propagateCurrentDOMEvent:NO];
