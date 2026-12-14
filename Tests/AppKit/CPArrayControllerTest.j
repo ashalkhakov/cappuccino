@@ -1160,6 +1160,160 @@
     dedicated metrics harness. Retained only for ad-hoc local profiling.
 */
 
+- (void)testContentSetBindingShowsTheSet
+{
+    var team = [Team new],
+        first = [Employee employeeWithName:@"Francisco" department:nil];
+
+    [team addMembersObject:first];
+
+    var controller = [CPArrayController new];
+
+    [controller bind:@"contentSet" toObject:team withKeyPath:@"members" options:nil];
+
+    [self assert:[first] equals:[controller arrangedObjects]];
+
+    // A change of the model's reaches the controller.
+    var second = [Employee employeeWithName:@"Ross" department:nil];
+
+    [[team mutableSetValueForKey:@"members"] addObject:second];
+
+    [self assert:2 equals:[[controller arrangedObjects] count]];
+    [self assertTrue:[[controller arrangedObjects] containsObject:second]];
+}
+
+- (void)testContentSetBindingAddsToAndRemovesFromTheModel
+{
+    var team = [Team new],
+        first = [Employee employeeWithName:@"Francisco" department:nil],
+        second = [Employee employeeWithName:@"Ross" department:nil],
+        third = [Employee employeeWithName:@"Tom" department:nil],
+        fourth = [Employee employeeWithName:@"Antoine" department:nil];
+
+    [team addMembersObject:first];
+
+    var controller = [CPArrayController new];
+
+    [controller bind:@"contentSet" toObject:team withKeyPath:@"members" options:nil];
+    [team setLog:[]];
+
+    [controller addObject:second];
+
+    [self assert:[CPSet setWithObjects:first, second] equals:[team members] message:@"-addObject: adds to the model's set"];
+    [self assert:[@"addMembersObject:"] equals:[team log] message:@"with the model's own method"];
+    [self assert:[first, second] equals:[controller arrangedObjects]];
+    [team setLog:[]];
+
+    [controller removeObject:first];
+
+    [self assert:[CPSet setWithObjects:second] equals:[team members] message:@"-removeObject: removes from the model's set"];
+    [self assert:[@"removeMembersObject:"] equals:[team log]];
+    [self assert:[second] equals:[controller arrangedObjects]];
+    [team setLog:[]];
+
+    [controller insertObject:third atArrangedObjectIndex:0];
+
+    [self assert:[CPSet setWithObjects:second, third] equals:[team members] message:@"-insertObject:atArrangedObjectIndex: adds to the model's set"];
+    [self assert:[@"addMembersObject:"] equals:[team log]];
+    [self assert:[third, second] equals:[controller arrangedObjects]];
+    [team setLog:[]];
+
+    [controller setSelectionIndex:0];
+    [controller remove:nil];
+
+    [self assert:[CPSet setWithObjects:second] equals:[team members] message:@"-remove: removes the selection from the model's set"];
+    [self assert:[@"removeMembersObject:"] equals:[team log]];
+    [self assert:[second] equals:[controller arrangedObjects]];
+    [team setLog:[]];
+
+    [controller addObjects:[third, fourth]];
+
+    [self assert:[CPSet setWithObjects:second, third, fourth] equals:[team members] message:@"-addObjects: adds to the model's set"];
+    [self assert:[@"addMembersObject:", @"addMembersObject:"] equals:[team log]];
+    [self assert:3 equals:[[controller arrangedObjects] count]];
+    [team setLog:[]];
+
+    [controller removeObjects:[second, fourth]];
+
+    [self assert:[CPSet setWithObjects:third] equals:[team members] message:@"-removeObjects: removes from the model's set"];
+    [self assert:[@"removeMembersObject:", @"removeMembersObject:"] equals:[team log]];
+    [self assert:[third] equals:[controller arrangedObjects]];
+}
+
+- (void)testContentSetBindingSetsTheSetOfAModelWithoutMutators
+{
+    var roster = [Roster new],
+        first = [Employee employeeWithName:@"Francisco" department:nil],
+        second = [Employee employeeWithName:@"Ross" department:nil],
+        controller = [CPArrayController new];
+
+    [roster setMembers:[CPSet setWithObjects:first]];
+    [controller bind:@"contentSet" toObject:roster withKeyPath:@"members" options:nil];
+
+    [controller addObject:second];
+
+    [self assert:[CPSet setWithObjects:first, second] equals:[roster members]];
+    [self assert:2 equals:[[controller arrangedObjects] count]];
+
+    [controller removeObject:first];
+
+    [self assert:[CPSet setWithObjects:second] equals:[roster members]];
+    [self assert:[second] equals:[controller arrangedObjects]];
+}
+
+- (void)testContentSetBindingToASelection
+{
+    var cappuccino = [Team new],
+        commonJS = [Team new],
+        first = [Employee employeeWithName:@"Francisco" department:nil],
+        second = [Employee employeeWithName:@"Ross" department:nil],
+        third = [Employee employeeWithName:@"Tom" department:nil];
+
+    [cappuccino addMembersObject:first];
+    [commonJS addMembersObject:third];
+
+    var teams = [[CPArrayController alloc] initWithContent:[cappuccino, commonJS]],
+        members = [CPArrayController new];
+
+    [teams setSelectionIndex:0];
+    [members bind:@"contentSet" toObject:teams withKeyPath:@"selection.members" options:nil];
+
+    [self assert:[first] equals:[members arrangedObjects]];
+
+    [members addObject:second];
+
+    [self assert:[CPSet setWithObjects:first, second] equals:[cappuccino members] message:@"the selected object's set has the added object"];
+    [self assert:[CPSet setWithObjects:third] equals:[commonJS members]];
+    [self assert:[first, second] equals:[members arrangedObjects]];
+
+    [teams setSelectionIndex:1];
+
+    [self assert:[third] equals:[members arrangedObjects]];
+
+    [members removeObject:third];
+
+    [self assert:[CPSet set] equals:[commonJS members] message:@"the selected object's set has lost the removed object"];
+    [self assert:[CPSet setWithObjects:first, second] equals:[cappuccino members]];
+
+    [teams setSelectionIndex:0];
+
+    [self assert:2 equals:[[members arrangedObjects] count]];
+}
+
+- (void)testContentSetWithoutBinding
+{
+    var first = [Employee employeeWithName:@"Francisco" department:nil],
+        second = [Employee employeeWithName:@"Ross" department:nil],
+        set = [CPMutableSet setWithObjects:first],
+        controller = [CPArrayController new];
+
+    [controller setValue:set forKey:@"contentSet"];
+    [controller addObject:second];
+
+    [self assert:[CPSet setWithObjects:first, second] equals:[controller contentSet]];
+    [self assert:1 equals:[set count] message:@"the controller has its own collection of a set it was given"];
+}
+
 - (void)disabled_testPerformance
 {
     [self initControllerWithContentBinding];
@@ -1252,6 +1406,51 @@ var countGetName;
     _newObjectCount = (_newObjectCount || 0) + 1;
 
     return @{ @"name": @"made" };
+}
+
+@end
+
+// A model with a to-many relationship kept in a set, changed through its own methods.
+@implementation Team : CPObject
+{
+    CPMutableSet    _members;
+    CPArray         _log @accessors(property=log);
+}
+
+- (id)init
+{
+    if (self = [super init])
+    {
+        _members = [CPMutableSet set];
+        _log = [];
+    }
+
+    return self;
+}
+
+- (CPSet)members
+{
+    return _members;
+}
+
+- (void)addMembersObject:(id)anObject
+{
+    _log.push(@"addMembersObject:");
+    [_members addObject:anObject];
+}
+
+- (void)removeMembersObject:(id)anObject
+{
+    _log.push(@"removeMembersObject:");
+    [_members removeObject:anObject];
+}
+
+@end
+
+// A model whose set can only be set.
+@implementation Roster : CPObject
+{
+    CPSet   _members @accessors(property=members);
 }
 
 @end
