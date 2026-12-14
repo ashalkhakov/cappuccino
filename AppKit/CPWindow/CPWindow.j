@@ -2055,6 +2055,9 @@ CPTexturedBackgroundWindowMask
             if (firstResponderTakesTab && [anEvent charactersIgnoringModifiers] === CPTabCharacter && CPDOMAvailable)
                 [[[anEvent window] platformWindow] _propagateCurrentDOMEvent:NO];
 
+            // Only what this key does can keep it from the default button.
+            _defaultButtonDisabledTemporarily = NO;
+
             [[self firstResponder] keyDown:anEvent];
 
             // Trigger the default button if needed
