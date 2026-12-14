@@ -478,6 +478,28 @@
     [self assert:1 equals:[mutableArray count] message:"mutable copy should have content"];
 }
 
+- (void)testSortUsingDescriptorsAsksADescriptorThatComparesInItsOwnWay
+{
+    var byLength = [[LengthSortDescriptor alloc] initWithKey:@"self" ascending:YES],
+        array = [@"aaa", @"c", @"bb", @"dddd"];
+
+    [array sortUsingDescriptors:[byLength]];
+    [self assert:[@"c", @"bb", @"aaa", @"dddd"] equals:array];
+    [self assertTrue:[byLength asked] > 0];
+
+    [self assert:[@"c", @"bb", @"aaa"] equals:[[@"aaa", @"c", @"bb"] sortedArrayUsingDescriptors:[byLength]]];
+    [self assert:[@"c", @"bb", @"aaa"] equals:[[CPSet setWithObjects:@"aaa", @"c", @"bb"] sortedArrayUsingDescriptors:[byLength]]];
+
+    // Among descriptors of the usual kind, each in its turn.
+    var byName = [[CPSortDescriptor alloc] initWithKey:@"self" ascending:NO];
+
+    [self assert:[@"b", @"a", @"dd", @"cc", @"eee"] equals:[[@"cc", @"a", @"eee", @"dd", @"b"] sortedArrayUsingDescriptors:[byLength, byName]]];
+    [self assert:[@"eee", @"dd", @"cc", @"b", @"a"] equals:[[@"cc", @"a", @"eee", @"dd", @"b"] sortedArrayUsingDescriptors:[byName, byLength]]];
+
+    // The sort is stable.
+    [self assert:[@"b", @"a", @"dd", @"cc"] equals:[[@"dd", @"b", @"cc", @"a"] sortedArrayUsingDescriptors:[byLength]]];
+}
+
 @end
 
 @implementation CPPrettyObject : CPObject
@@ -606,6 +628,23 @@
 - (void)replaceObjectAtIndex:(CPUInteger)anIndex withObject:(id)anObject
 {
     array[anIndex] = anObject;
+}
+
+@end
+
+// Compares strings by their length, which no key and selector say.
+@implementation LengthSortDescriptor : CPSortDescriptor
+{
+    int _asked @accessors(property=asked);
+}
+
+- (CPComparisonResult)compareObject:(id)lhsObject withObject:(id)rhsObject
+{
+    _asked = (_asked || 0) + 1;
+
+    var difference = [lhsObject length] - [rhsObject length];
+
+    return difference < 0 ? CPOrderedAscending : (difference > 0 ? CPOrderedDescending : CPOrderedSame);
 }
 
 @end

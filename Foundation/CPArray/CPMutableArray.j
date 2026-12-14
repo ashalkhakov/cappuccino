@@ -2,6 +2,7 @@
 @import "_CPArray.j"
 
 @class CPIndexSet
+@class CPSortDescriptor
 
 /*!
     @class CPMutableArray
@@ -336,12 +337,19 @@
 - (void)sortUsingDescriptors:(CPArray)descriptors
 {
     var i = [descriptors count],
-        jsDescriptors = [];
+        jsDescriptors = [],
+        compareObject = class_getInstanceMethod([CPSortDescriptor class], @selector(compareObject:withObject:));
 
     // Revert the order of the descriptors
     while (i--)
     {
         var d = [descriptors objectAtIndex:i];
+
+        // A descriptor that compares in its own way is asked to: what is read of a descriptor
+        // below (its key, direction and selector) is how CPSortDescriptor itself compares.
+        if (class_getInstanceMethod([d class], @selector(compareObject:withObject:)) !== compareObject)
+            return sortArrayUsingFunction(self, descriptorsCompare, descriptors);
+
         [jsDescriptors addObject:{ "k": [d key], "a": [d ascending], "s": [d selector]}];
     }
     sortArrayUsingJSDescriptors(self, jsDescriptors);
@@ -382,6 +390,17 @@
 var selectorCompare = function(object1, object2, selector)
 {
     return [object1 performSelector:selector withObject:object2];
+};
+
+var descriptorsCompare = function(object1, object2, descriptors)
+{
+    var count = descriptors.length,
+        result = CPOrderedSame;
+
+    for (var index = 0; index < count && result === CPOrderedSame; index++)
+        result = [descriptors[index] compareObject:object1 withObject:object2];
+
+    return result;
 };
 
 var sortArrayUsingFunction = function(array, aFunction, aContext)
