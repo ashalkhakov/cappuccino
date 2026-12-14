@@ -682,6 +682,39 @@
     [self assert:[predicate3 predicateFormat] equals:@"value == nil"];
 }
 
+- (void)testUppercaseAndLowercaseFunctions
+{
+    var name = [CPExpression expressionForKeyPath:@"name"],
+        object = @{ @"name": @"Café au Lait" };
+
+    [self assert:@"CAFÉ AU LAIT" equals:[[CPExpression expressionForFunction:@"uppercase:" arguments:[name]] expressionValueWithObject:object context:nil]];
+    [self assert:@"café au lait" equals:[[CPExpression expressionForFunction:@"lowercase:" arguments:[name]] expressionValueWithObject:object context:nil]];
+
+    [self assert:@"uppercase:(name)" equals:[[CPExpression expressionForFunction:@"uppercase:" arguments:[name]] description]];
+
+    var predicate = [CPPredicate predicateWithFormat:@"lowercase:(name) == 'ross'"];
+
+    [self assertTrue:[predicate evaluateWithObject:@{ @"name": @"ROSS" }]];
+    [self assertFalse:[predicate evaluateWithObject:@{ @"name": @"Tom" }]];
+
+    predicate = [CPPredicate predicateWithFormat:@"uppercase:(name) BEGINSWITH 'RO'"];
+
+    [self assertTrue:[predicate evaluateWithObject:@{ @"name": @"Ross" }]];
+}
+
+- (void)testUppercaseAndLowercaseOfWhatIsNotAString
+{
+    [self assertThrows:function()
+    {
+        [[CPExpression expressionForFunction:@"uppercase:" arguments:[[CPExpression expressionForConstantValue:5]]] expressionValueWithObject:nil context:nil];
+    }];
+
+    [self assertThrows:function()
+    {
+        [[CPExpression expressionForFunction:@"lowercase:" arguments:[[CPExpression expressionForConstantValue:[CPNull null]]]] expressionValueWithObject:nil context:nil];
+    }];
+}
+
 @end
 
 @implementation CPObject (PredicateTesting)

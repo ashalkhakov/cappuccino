@@ -296,4 +296,20 @@ var CPSelectorNameKey   = @"CPSelectorName",
     return -num;
 }
 
++ (CPString)uppercase:(CPString)aString
+{
+    if (aString == nil || ![aString isKindOfClass:[CPString class]])
+        [CPException raise:CPInvalidArgumentException reason:@"Can't uppercase non-string"];
+
+    return [aString uppercaseString];
+}
+
++ (CPString)lowercase:(CPString)aString
+{
+    if (aString == nil || ![aString isKindOfClass:[CPString class]])
+        [CPException raise:CPInvalidArgumentException reason:@"Can't lowercase non-string"];
+
+    return [aString lowercaseString];
+}
+
 @end
