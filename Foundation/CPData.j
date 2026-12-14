@@ -204,6 +204,32 @@
 
 @end
 
+var CPDataRawStringKey = @"CP.rawString";
+
+@implementation CPData (CPCoding)
+
+/*!
+    Initializes the data with what a coder has of it.
+    @param aCoder the coder to read from
+    @return the initialized data
+*/
+- (id)initWithCoder:(CPCoder)aCoder
+{
+    return [self initWithRawString:[aCoder decodeObjectForKey:CPDataRawStringKey] || @""];
+}
+
+/*!
+    Archives the data's contents: its raw string, which every other form
+    of them is made of, a character a byte for data made of bytes.
+    @param aCoder the coder to write to
+*/
+- (void)encodeWithCoder:(CPCoder)aCoder
+{
+    [aCoder encodeObject:[self rawString] forKey:CPDataRawStringKey];
+}
+
+@end
+
 @implementation CPData (Deprecated)
 
 + (id)dataWithString:(CPString)aString

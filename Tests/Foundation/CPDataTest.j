@@ -2,6 +2,7 @@
 @import <Foundation/CPData.j>
 @import <Foundation/CPDictionary.j>
 @import <Foundation/CPKeyedArchiver.j>
+@import <Foundation/CPKeyedUnarchiver.j>
 @import <Foundation/CPNumber.j>
 
 @global require;
@@ -197,6 +198,36 @@
     [data bytes];
 
     [self assert:[1, 2] equals:[data plistObject]];
+- (void)testArchiving
+{
+    var bytes = [0, 1, 2, 97, 98, 255],
+        data = [CPData dataWithBytes:bytes],
+        unarchived = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:data]];
+
+    [self assertTrue:[unarchived isKindOfClass:[CPData class]]];
+    [self assert:bytes equals:[unarchived bytes]];
+
+    // Not only bytes: a string's characters are kept as they are.
+    data = [CPData dataWithRawString:@"café ✓"];
+    unarchived = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:data]];
+
+    [self assert:@"café ✓" equals:[unarchived rawString]];
+
+    data = [CPData dataWithRawString:@""];
+    unarchived = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:data]];
+
+    [self assert:@"" equals:[unarchived rawString]];
+    [self assert:0 equals:[unarchived length]];
+}
+
+- (void)testArchivingInsideAnotherObject
+{
+    var plist = @{ @"array": [0, 1.0, "Two"] },
+        dictionary = @{ @"hash": [CPData dataWithBase64:@"Y2FwcHVjY2lubw=="], @"plist": [CPData dataWithPlistObject:plist] },
+        unarchived = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:dictionary]];
+
+    [self assert:@"cappuccino" equals:[[unarchived objectForKey:@"hash"] rawString]];
+    [self assert:plist equals:[[unarchived objectForKey:@"plist"] plistObject]];
 }
 
 @end
