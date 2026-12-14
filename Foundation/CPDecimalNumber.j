@@ -806,6 +806,27 @@ var CPDecimalNumberHandlerRoundingModeKey       = @"CPDecimalNumberHandlerRoundi
 }
 
 /*!
+    A decimal number is equal to a number of the same value, a plain number
+    included, as an NSDecimalNumber is to an NSNumber.
+    @param anObject the object to compare with
+    @return \c YES if anObject is a number of the receiver's value
+*/
+- (BOOL)isEqual:(id)anObject
+{
+    if (self === anObject)
+        return YES;
+
+    if (anObject == nil || !anObject.isa || ![anObject isKindOfClass:[CPNumber class]])
+        return NO;
+
+    if ([anObject isKindOfClass:[CPDecimalNumber class]])
+        return [self UID] === [anObject UID];
+
+    // A boolean is the number 1 or 0.
+    return CPDecimalCompare(CPDecimalMakeWithString((+anObject).toString(), nil), _data) === CPOrderedSame;
+}
+
+/*!
     The objective C type string. For compatibility reasons
     @return returns a CPString containing "d"
 */

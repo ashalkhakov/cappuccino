@@ -306,6 +306,15 @@ const CPNumberUIDs = new CFMutableDictionary();
     return CPOrderedSame;
 }
 
+- (BOOL)isEqual:(id)anObject
+{
+    // A number that is an object, a CPDecimalNumber, knows what it is equal to.
+    if (anObject != nil && typeof anObject === "object" && anObject.isa && [anObject isKindOfClass:[CPNumber class]])
+        return [anObject isEqual:self];
+
+    return [super isEqual:anObject];
+}
+
 - (BOOL)isEqualToNumber:(CPNumber)aNumber
 {
     return self == aNumber;
