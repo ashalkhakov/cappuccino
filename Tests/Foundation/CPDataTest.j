@@ -198,6 +198,8 @@
     [data bytes];
 
     [self assert:[1, 2] equals:[data plistObject]];
+}
+
 - (void)testArchiving
 {
     var bytes = [0, 1, 2, 97, 98, 255],
