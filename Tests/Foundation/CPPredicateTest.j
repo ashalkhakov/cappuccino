@@ -682,6 +682,63 @@
     [self assert:[predicate3 predicateFormat] equals:@"value == nil"];
 }
 
+- (void)testArchivingBuiltInFunctionExpression
+{
+    var expression = [CPExpression expressionForFunction:@"abs:" arguments:[[CPExpression expressionForKeyPath:@"balance"]]],
+        unarchived = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:expression]];
+
+    [self assert:expression equals:unarchived];
+    [self assert:@"abs:" equals:[unarchived function]];
+    [self assert:5 equals:[unarchived expressionValueWithObject:@{ @"balance": -5 } context:nil]];
+    [self assert:[expression description] equals:[unarchived description]];
+
+    expression = [CPExpression expressionForFunction:@"sum:" arguments:[[CPExpression expressionForConstantValue:1], [CPExpression expressionForConstantValue:2]]];
+    unarchived = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:expression]];
+
+    [self assert:3 equals:[unarchived expressionValueWithObject:nil context:nil]];
+}
+
+- (void)testArchivingPredicateWithBuiltInFunction
+{
+    var predicate = [CPPredicate predicateWithFormat:@"price * quantity > 10"],
+        unarchived = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:predicate]];
+
+    [self assert:[predicate predicateFormat] equals:[unarchived predicateFormat]];
+    [self assertTrue:[unarchived evaluateWithObject:@{ @"price": 3, @"quantity": 4 }]];
+    [self assertFalse:[unarchived evaluateWithObject:@{ @"price": 3, @"quantity": 3 }]];
+}
+
+- (void)testArchivingConstantValueExpressionOfAClass
+{
+    var expression = [CPExpression expressionForConstantValue:[CPString class]],
+        unarchived = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:expression]];
+
+    [self assertTrue:[unarchived constantValue] === [CPString class]];
+
+    // A function of a class of one's own, as FUNCTION(CAST("MyClass", "Class"), "selector:", ...) would be.
+    expression = [CPExpression expressionForFunction:[CPExpression expressionForConstantValue:[PredicateTestingFunctions class]]
+                                        selectorName:@"twice:"
+                                           arguments:[[CPExpression expressionForConstantValue:21]]];
+    unarchived = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:expression]];
+
+    [self assert:42 equals:[unarchived expressionValueWithObject:nil context:nil]];
+
+    // Other constants are archived as they were.
+    expression = [CPExpression expressionForConstantValue:@"CPString"];
+    unarchived = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:expression]];
+
+    [self assert:@"CPString" equals:[unarchived constantValue]];
+}
+
+@end
+
+@implementation PredicateTestingFunctions : CPObject
+
++ (int)twice:(int)aNumber
+{
+    return 2 * aNumber;
+}
+
 @end
 
 @implementation CPObject (PredicateTesting)

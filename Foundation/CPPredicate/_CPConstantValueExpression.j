@@ -69,19 +69,28 @@
 
 @end
 
-var CPConstantValueKey = @"CPConstantValue";
+var CPConstantValueKey          = @"CPConstantValue",
+    CPConstantValueClassNameKey = @"CPConstantValueClassName";
 
 @implementation _CPConstantValueExpression (CPCoding)
 
 - (id)initWithCoder:(CPCoder)coder
 {
+    if ([coder containsValueForKey:CPConstantValueClassNameKey])
+        return [self initWithValue:CPClassFromString([coder decodeObjectForKey:CPConstantValueClassNameKey])];
+
     var value = [coder decodeObjectForKey:CPConstantValueKey];
     return [self initWithValue:value];
 }
 
 - (void)encodeWithCoder:(CPCoder)coder
 {
-    [coder encodeObject:_value forKey:CPConstantValueKey];
+    // A class cannot be archived. One is the constant of a function's operand, CPPredicateUtilities
+    // for the built-in functions, and is archived by its name.
+    if (_value != nil && _value.isa && class_isMetaClass(_value.isa))
+        [coder encodeObject:class_getName(_value) forKey:CPConstantValueClassNameKey];
+    else
+        [coder encodeObject:_value forKey:CPConstantValueKey];
 }
 
 @end
