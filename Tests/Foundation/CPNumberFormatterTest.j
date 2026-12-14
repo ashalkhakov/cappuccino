@@ -241,15 +241,20 @@
     var numberFormatter = [CPNumberFormatter new];
     [numberFormatter setNumberStyle:CPNumberFormatterDecimalStyle];
 
-    [self assertTrue:[numberFormatter generatesDecimalNumbers]];
+    // As NSNumberFormatter, a formatter generates plain numbers unless told otherwise.
+    [self assertFalse:[numberFormatter generatesDecimalNumbers]];
+    [self assertFalse:[[CPNumberFormatter new] generatesDecimalNumbers]];
     var generated = [numberFormatter numberFromString:@"1.23456"];
+    [self assertFalse:[generated isKindOfClass:CPDecimalNumber]];
+    [self assert:1.23456 equals:generated];
+
+    [numberFormatter setGeneratesDecimalNumbers:YES];
+    generated = [numberFormatter numberFromString:@"1.23456"];
     [self assert:CPDecimalNumber equals:[generated class]];
     [self assert:[CPDecimalNumber decimalNumberWithString:@"1.23456"] equals:generated];
 
-    [numberFormatter setGeneratesDecimalNumbers:NO];
-    generated = [numberFormatter numberFromString:@"1.23456"];
-    [self assertFalse:[generated isKindOfClass:CPDecimalNumber]];
-    [self assert:1.23456 equals:generated];
+    var unarchived = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:numberFormatter]];
+    [self assertTrue:[unarchived generatesDecimalNumbers]];
 }
 
 - (void)testEncodingDecodingWithZeroMinMaxValues
