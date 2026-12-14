@@ -282,4 +282,50 @@
     [self assertNull:[decoded maximum]];
 }
 
+- (void)testNumberFromStringWithGroupingSeparators
+{
+    var numberFormatter = [CPNumberFormatter new];
+
+    [numberFormatter setNumberStyle:CPNumberFormatterDecimalStyle];
+    [numberFormatter setGeneratesDecimalNumbers:NO];
+
+    // What the formatter writes, it reads.
+    [self assert:61000 equals:[numberFormatter numberFromString:[numberFormatter stringFromNumber:61000]]];
+    [self assert:61000 equals:[numberFormatter numberFromString:@"61,000"]];
+    [self assert:61000 equals:[numberFormatter numberFromString:@"61000"]];
+    [self assert:1234.5 equals:[numberFormatter numberFromString:@"1,234.5"]];
+    [self assert:-1234567 equals:[numberFormatter numberFromString:@"-1,234,567"]];
+
+    // A separator out of its place is not a number.
+    [self assertTrue:isNaN([numberFormatter numberFromString:@"6,1000"])];
+    [self assertTrue:isNaN([numberFormatter numberFromString:@"61,00"])];
+    [self assertTrue:isNaN([numberFormatter numberFromString:@",610"])];
+    [self assertTrue:isNaN([numberFormatter numberFromString:@"610,"])];
+    [self assertTrue:isNaN([numberFormatter numberFromString:@"1,,000"])];
+    [self assertTrue:isNaN([numberFormatter numberFromString:@"1.5,000"])];
+
+    [numberFormatter setGeneratesDecimalNumbers:YES];
+    [self assert:[CPDecimalNumber decimalNumberWithString:@"61000.25"] equals:[numberFormatter numberFromString:@"61,000.25"]];
+    [self assert:CPDecimalNumber equals:[[numberFormatter numberFromString:@"61,000.25"] class]];
+    [self assert:[CPDecimalNumber notANumber] equals:[numberFormatter numberFromString:@"6,1000"]];
+    [numberFormatter setGeneratesDecimalNumbers:NO];
+
+    [numberFormatter setGroupingSeparator:@" "];
+    [self assert:61000 equals:[numberFormatter numberFromString:@"61 000"]];
+
+    [self assert:12 equals:[numberFormatter numberFromString:@" 12 "]];
+
+    // A separator that means something in a regular expression.
+    [numberFormatter setGroupingSeparator:@"|"];
+    [self assert:1234567 equals:[numberFormatter numberFromString:@"1|234|567"]];
+    [self assert:1234567 equals:[numberFormatter numberFromString:[numberFormatter stringFromNumber:1234567]]];
+
+    var objectValue = nil,
+        error = nil;
+
+    [numberFormatter setGroupingSeparator:@","];
+    [self assertTrue:[numberFormatter getObjectValue:@ref(objectValue) forString:@"61,000" errorDescription:@ref(error)]];
+    [self assert:61000 equals:objectValue];
+}
+
 @end
