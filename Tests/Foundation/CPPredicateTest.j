@@ -1040,6 +1040,32 @@
     }
 }
 
+- (void)testModifierOverBooleans
+{
+    var object = @{ @"flags": [YES, NO], @"ones": [1, 0], @"set": [YES], @"clear": [NO] },
+        expected = [
+            @"ANY flags == YES", YES,
+            @"ANY flags != YES", YES,
+            @"ANY flags == NO", YES,
+            @"ANY flags == 1", YES,
+            @"ALL flags == YES", NO,
+            @"ALL flags != YES", NO,
+            @"NONE flags == YES", NO,
+            @"ANY ones == YES", YES,
+            @"ALL set == YES", YES,
+            @"ALL set == 1", YES,
+            @"ALL clear == NO", YES,
+            @"ALL clear == 0", YES,
+            @"ANY clear == YES", NO,
+            @"NONE clear == YES", YES,
+            @"ANY flags > NO", YES,
+            @"ANY clear < YES", YES
+        ];
+
+    for (var i = 0; i < expected.length; i += 2)
+        [self assert:expected[i + 1] equals:[[CPPredicate predicateWithFormat:expected[i]] evaluateWithObject:object] message:expected[i]];
+}
+
 - (void)testPredicateFormatWithNullGeneratesCorrectString
 {
     var predicate1 = [CPPredicate predicateWithFormat:@"value == %@", [CPNull null]],
