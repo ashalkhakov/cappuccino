@@ -128,6 +128,40 @@
     [self assertTrue:[pred evaluateWithObject:nil] message:[pred description] + " should be true"];
 }
 
+- (void)testFunctionExpressionDescription
+{
+    var source = [CPExpression expressionForVariable:@"source"],
+        expression = [CPExpression expressionForFunction:source selectorName:@"valueForKey:" arguments:[[CPExpression expressionForConstantValue:@"location.latitude"]]];
+
+    [self assert:@"FUNCTION($source, \"valueForKey:\" , \"location.latitude\")" equals:[expression description]];
+
+    expression = [CPExpression expressionForFunction:[CPExpression expressionForKeyPath:@"name"] selectorName:@"compare:options:" arguments:[[CPExpression expressionForConstantValue:@"x"], [CPExpression expressionForConstantValue:1]]];
+    [self assert:@"FUNCTION(name, \"compare:options:\" , \"x\", 1)" equals:[expression description]];
+
+    expression = [CPExpression expressionForFunction:[CPExpression expressionForKeyPath:@"name"] selectorName:@"description" arguments:[]];
+    [self assert:@"FUNCTION(name, \"description\")" equals:[expression description]];
+
+    expression = [CPExpression expressionForFunction:@"sum:" arguments:[[CPExpression expressionForConstantValue:1], [CPExpression expressionForConstantValue:2]]];
+    [self assert:@"sum:(1, 2)" equals:[expression description]];
+
+    var formats = [
+            @"FUNCTION(name, 'valueForKey:', 'length') > 2",
+            @"FUNCTION(name, 'uppercaseString') == 'ANN'",
+            @"FUNCTION(name, 'compare:options:', 'ann', 1) == 0"
+        ];
+
+    for (var i = 0; i < formats.length; i++)
+    {
+        var predicate = [CPPredicate predicateWithFormat:formats[i]],
+            again = [CPPredicate predicateWithFormat:[predicate predicateFormat]];
+
+        [self assert:predicate equals:again message:[predicate predicateFormat]];
+        [self assert:[predicate predicateFormat] equals:[again predicateFormat]];
+        [self assertTrue:[again evaluateWithObject:@{ @"name": @"Ann" }] message:[again predicateFormat]];
+        [self assertFalse:[again evaluateWithObject:@{ @"name": @"Bo" }] message:[again predicateFormat]];
+    }
+}
+
 - (void)testVariableExpressionEvaluation
 {
     // Replace with constant
