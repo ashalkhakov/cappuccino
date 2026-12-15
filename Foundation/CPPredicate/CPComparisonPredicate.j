@@ -384,6 +384,9 @@
         return [self _evaluateValue:leftValue rightValue:rightValue];
     else
     {
+        if (leftValue == nil || leftValue === [CPNull null])
+            return _modifier == CPAllPredicateModifier;
+
         if (![leftValue respondsToSelector:@selector(objectEnumerator)])
             [CPException raise:CPInvalidArgumentException reason:@"The left hand side for an ALL or ANY operator must be either a CPArray or a CPSet"];
 
