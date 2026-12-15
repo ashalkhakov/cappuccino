@@ -158,6 +158,37 @@
     [self assertTrue:([eval isEqual:expected]) message:"'" + [expression predicateFormat]  + "' result is "+ eval + "but should be " + expected];
 }
 
+- (void)testSubqueryOverNilIsNil
+{
+    var subquery = [CPExpression expressionForSubquery:[CPExpression expressionForKeyPath:@"tags"] usingIteratorVariable:@"t" predicate:[CPPredicate predicateWithFormat:@"$t != 'a'"]],
+        count = [CPExpression expressionForFunction:subquery selectorName:@"valueForKeyPath:" arguments:[[CPExpression expressionForConstantValue:@"@count"]]],
+        absent = @{},
+        empty = @{ @"tags": [] },
+        some = @{ @"tags": [@"a", @"b"] },
+        compare = function(anExpression, aType, aValue)
+        {
+            return [CPComparisonPredicate predicateWithLeftExpression:anExpression rightExpression:[CPExpression expressionForConstantValue:aValue] modifier:CPDirectPredicateModifier type:aType options:0];
+        };
+
+    [self assert:nil equals:[subquery expressionValueWithObject:absent context:nil]];
+    [self assert:[] equals:[subquery expressionValueWithObject:empty context:nil]];
+    [self assert:[@"b"] equals:[subquery expressionValueWithObject:some context:nil]];
+
+    [self assertTrue:[compare(subquery, CPEqualToPredicateOperatorType, nil) evaluateWithObject:absent]];
+    [self assertFalse:[compare(subquery, CPEqualToPredicateOperatorType, nil) evaluateWithObject:empty]];
+
+    [self assertTrue:[compare(count, CPNotEqualToPredicateOperatorType, 0) evaluateWithObject:absent]];
+    [self assertFalse:[compare(count, CPEqualToPredicateOperatorType, 0) evaluateWithObject:absent]];
+    [self assertFalse:[compare(count, CPLessThanPredicateOperatorType, 1) evaluateWithObject:absent]];
+    [self assertFalse:[compare(count, CPGreaterThanPredicateOperatorType, 0) evaluateWithObject:absent]];
+    [self assertTrue:[compare(count, CPEqualToPredicateOperatorType, nil) evaluateWithObject:absent]];
+
+    [self assertTrue:[compare(count, CPEqualToPredicateOperatorType, 0) evaluateWithObject:empty]];
+    [self assertTrue:[compare(count, CPLessThanPredicateOperatorType, 1) evaluateWithObject:empty]];
+    [self assertFalse:[compare(count, CPEqualToPredicateOperatorType, nil) evaluateWithObject:empty]];
+    [self assertTrue:[compare(count, CPEqualToPredicateOperatorType, 1) evaluateWithObject:some]];
+}
+
 - (void)testBlockExpressionEvaluation
 {
     var block = function(obj, args, bindings)
