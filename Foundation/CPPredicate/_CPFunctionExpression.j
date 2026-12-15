@@ -119,7 +119,7 @@
     {
         result += "FUNCTION(";
         result += _operand ? [_operand description] + ", ":"";
-        result += _selector ? CPStringFromSelector(_selector) + ", ":"";
+        result += _selector ? "\"" + CPStringFromSelector(_selector) + "\"" + (_argc > 0 ? " , " : "") : "";
     }
 
     for (var i = 0; i < _argc; i++)
