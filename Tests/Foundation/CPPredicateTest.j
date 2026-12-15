@@ -198,6 +198,31 @@
     [self assertTrue:[pred evaluateWithObject:dict] message:"'" + [pred description]  + "' should be true"];
 }
 
+- (void)testModifierOverNil
+{
+    var absent = @{},
+        nullTags = @{ @"tags": [CPNull null] },
+        empty = @{ @"tags": [] };
+
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"ANY tags == 'a'"] evaluateWithObject:absent]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"ALL tags == 'a'"] evaluateWithObject:absent]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"NONE tags == 'a'"] evaluateWithObject:absent]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"ANY tags != 'a'"] evaluateWithObject:absent]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"ALL tags != 'a'"] evaluateWithObject:absent]];
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"ANY tags == nil"] evaluateWithObject:absent]];
+
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"ANY tags == 'a'"] evaluateWithObject:nullTags]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"ALL tags == 'a'"] evaluateWithObject:nullTags]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"NONE tags == 'a'"] evaluateWithObject:nullTags]];
+
+    [self assertFalse:[[CPPredicate predicateWithFormat:@"ANY tags == 'a'"] evaluateWithObject:empty]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"ALL tags == 'a'"] evaluateWithObject:empty]];
+    [self assertTrue:[[CPPredicate predicateWithFormat:@"NONE tags == 'a'"] evaluateWithObject:empty]];
+
+    [self assertThrows:function() { [[CPPredicate predicateWithFormat:@"ANY tags == 'a'"] evaluateWithObject:@{ @"tags": @"a" }]; }];
+    [self assertThrows:function() { [[CPPredicate predicateWithFormat:@"ALL tags == 5"] evaluateWithObject:@{ @"tags": 5 }]; }];
+}
+
 - (void)testOperators
 {
     var pred = [[CPComparisonPredicate alloc] initWithLeftExpression:[CPExpression expressionForConstantValue:"Farenight 451"] rightExpression:[CPExpression expressionForConstantValue:"(F|g)\\w+\\s\\d{3}"] modifier:CPDirectPredicateModifier type:CPMatchesPredicateOperatorType options:2];
