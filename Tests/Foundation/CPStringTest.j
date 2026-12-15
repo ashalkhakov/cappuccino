@@ -585,6 +585,67 @@
     [self assert:"This is a test none" equals:[noneString stringByTrimmingCharactersInSet:set]];
 }
 
+- (void)testCompareOrdersByCodePoint
+{
+    var strings = [@"z", @"\u00E9", @"f", @"\uD83D\uDE00", @"\uFF41", @"e", @"E"],
+        sorted = function(aMask)
+        {
+            return [strings sortedArrayUsingFunction:function(lhs, rhs)
+            {
+                return [lhs compare:rhs options:aMask];
+            }];
+        };
+
+    // U+1F600 is the surrogates D83D DE00, and comes after U+FF41.
+    [self assert:[@"E", @"e", @"f", @"z", @"\u00E9", @"\uFF41", @"\uD83D\uDE00"] equals:[strings sortedArrayUsingSelector:@selector(compare:)]];
+    [self assert:[@"E", @"e", @"f", @"z", @"\u00E9", @"\uFF41", @"\uD83D\uDE00"] equals:sorted(0)];
+    [self assert:[@"E", @"e", @"f", @"z", @"\u00E9", @"\uFF41", @"\uD83D\uDE00"] equals:sorted(CPNumericSearch)];
+    [self assert:[@"E", @"e", @"f", @"z", @"\u00E9", @"\uD83D\uDE00", @"\uFF41"] equals:sorted(CPLiteralSearch)];
+    [self assert:[@"E", @"e", @"f", @"z", @"\u00E9", @"\uD83D\uDE00", @"\uFF41"] equals:sorted(CPLiteralSearch | CPNumericSearch)];
+
+    var pairs = [
+            @"\uD83D\uDE00", @"\uFF41",
+            @"a\uD83D\uDE00", @"a\uFF41",
+            @"7\uD83D\uDE00", @"7\uFF41",
+            @"\uD800\uDC00", @"\uFFFF",
+            @"\uD83D\uDE00", @"\uE000",
+            @"\uD834\uDD5E", @"\uFF41"
+        ];
+
+    for (var i = 0; i < pairs.length; i += 2)
+    {
+        var later = pairs[i],
+            earlier = pairs[i + 1];
+
+        [self assert:CPOrderedDescending equals:[later compare:earlier] message:@"compare: " + i];
+        [self assert:CPOrderedAscending equals:[earlier compare:later] message:@"compare:, the other way round " + i];
+        [self assert:CPOrderedDescending equals:[later compare:earlier options:0] message:@"no options " + i];
+        [self assert:CPOrderedDescending equals:[later caseInsensitiveCompare:earlier] message:@"caseInsensitiveCompare: " + i];
+        [self assert:CPOrderedDescending equals:[later compare:earlier options:CPCaseInsensitiveSearch] message:@"CPCaseInsensitiveSearch " + i];
+        [self assert:CPOrderedDescending equals:[later compare:earlier options:CPNumericSearch] message:@"CPNumericSearch " + i];
+        [self assert:CPOrderedDescending equals:[later compare:earlier options:CPDiacriticInsensitiveSearch] message:@"CPDiacriticInsensitiveSearch " + i];
+        [self assert:CPOrderedDescending equals:[later compare:earlier options:CPLiteralSearch | CPCaseInsensitiveSearch] message:@"CPLiteralSearch | CPCaseInsensitiveSearch " + i];
+        [self assert:CPOrderedDescending equals:[later compare:earlier options:CPLiteralSearch | CPDiacriticInsensitiveSearch] message:@"CPLiteralSearch | CPDiacriticInsensitiveSearch " + i];
+        [self assert:CPOrderedDescending equals:[later compare:earlier options:0 range:CPMakeRange(0, later.length)] message:@"range: " + i];
+
+        // Literally, a string is its UTF-16 code units.
+        [self assert:CPOrderedAscending equals:[later compare:earlier options:CPLiteralSearch] message:@"CPLiteralSearch " + i];
+        [self assert:CPOrderedAscending equals:[later compare:earlier options:CPLiteralSearch | CPNumericSearch] message:@"CPLiteralSearch | CPNumericSearch " + i];
+    }
+
+    [self assert:CPOrderedDescending equals:[@"A\uD83D\uDE00" compare:@"a\uFF41" options:CPCaseInsensitiveSearch]];
+    [self assert:CPOrderedAscending equals:[@"A\uD83D\uDE00" compare:@"a\uFF41"]];
+
+    // Where neither order is in question.
+    [self assert:CPOrderedDescending equals:[@"\uD83D\uDE00" compare:@"\uD7FF"]];
+    [self assert:CPOrderedDescending equals:[@"\uD83D\uDE00" compare:@"\uD7FF" options:CPLiteralSearch]];
+    [self assert:CPOrderedAscending equals:[@"\uD83D\uDE00" compare:@"\uD83D\uDE01"]];
+    [self assert:CPOrderedAscending equals:[@"\uD83D\uDE00x" compare:@"\uD83D\uDE00y"]];
+    [self assert:CPOrderedAscending equals:[@"\uD83D\uDE00" compare:@"\uD83D\uDE00y"]];
+    [self assert:CPOrderedSame equals:[@"\uD83D\uDE00\uFF41" compare:@"\uD83D\uDE00\uFF41"]];
+    [self assert:CPOrderedAscending equals:[@"\uFF41" compare:@"\uFF42"]];
+}
+
 - (void)testCompareWithNil
 {
     [self assert:CPOrderedDescending equals:[@"Objective-J" compare:nil]];

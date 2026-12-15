@@ -505,6 +505,20 @@ var CPStringUIDs = new CFMutableDictionary(),
 // This is for speed
 var CPStringNull = [CPNull null];
 
+var CPStringRegexSurrogateOrLater = /[\uD800-\uFFFF]/;
+
+/*
+    Orders two different UTF-16 code units as the code points they are part of: a surrogate, which is half of a
+    character past U+FFFF, comes after U+E000 to U+FFFF and not before.
+*/
+var CPStringCompareCodeUnits = function(/*int*/ lhsUnit, /*int*/ rhsUnit)
+{
+    if (lhsUnit >= 0xD800 && rhsUnit >= 0xD800 && (lhsUnit >= 0xE000) !== (rhsUnit >= 0xE000))
+        return lhsUnit >= 0xE000 ? CPOrderedAscending : CPOrderedDescending;
+
+    return lhsUnit < rhsUnit ? CPOrderedAscending : CPOrderedDescending;
+};
+
 /*!
     Compares the receiver to the specified string, using options.
     @param aString the string with which to compare
@@ -534,13 +548,30 @@ var CPStringNull = [CPNull null];
         rhs = rhs.stripDiacritics();
     }
 
+    var result = CPOrderedSame;
+
     if (lhs < rhs)
-        return CPOrderedAscending;
+        result = CPOrderedAscending;
+    else if (lhs > rhs)
+        result = CPOrderedDescending;
 
-    if (lhs > rhs)
-        return CPOrderedDescending;
+    // JavaScript orders strings by UTF-16 code unit. That is the order of the code points unless both strings have
+    // a unit past U+D7FF, and it is the order CPLiteralSearch asks for when the case and the diacritics count.
+    if (result === CPOrderedSame ||
+        ((aMask & CPLiteralSearch) && !(aMask & (CPCaseInsensitiveSearch | CPDiacriticInsensitiveSearch))) ||
+        !CPStringRegexSurrogateOrLater.test(lhs) || !CPStringRegexSurrogateOrLater.test(rhs))
+        return result;
 
-    return CPOrderedSame;
+    for (var index = 0, count = MIN(lhs.length, rhs.length); index < count; ++index)
+    {
+        var lhsUnit = lhs.charCodeAt(index),
+            rhsUnit = rhs.charCodeAt(index);
+
+        if (lhsUnit !== rhsUnit)
+            return CPStringCompareCodeUnits(lhsUnit, rhsUnit);
+    }
+
+    return result;
 }
 
 /*!
