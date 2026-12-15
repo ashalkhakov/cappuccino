@@ -41,6 +41,11 @@ pinned commit of `patched`.
 | `fix/number-formatter-generates-decimal-numbers` | a new `CPNumberFormatter` generates plain numbers, as a new `NSNumberFormatter` does | **yes**: code that wants a `CPDecimalNumber` from a formatter sets `generatesDecimalNumbers` | not sent |
 | `fix/nib2cib-number-formatter` | nib2cib carries a number formatter's fraction digits, rounding mode, `generatesDecimalNumbers`, grouping separator (empty when `usesGroupingSeparator` is off) and currency code and symbol, where it read only the style and the bounds | — | not sent |
 | `fix/return-in-text-field-default-button` | the Return that ends the editing of a table view's cell, or that a text field's action takes, does not press the window's default button as well | **yes**: a text field's action that relied on the default button being pressed after it does the button's work itself | not sent |
+| `fix/predicate-any-all-nil` | ANY, ALL and NONE over nil or `CPNull` do not raise: ANY is false, ALL and NONE true, as over an empty collection | — | not sent |
+| `fix/predicate-any-all-booleans` | ANY and ALL compare a collection's Boolean members with YES, NO, 1 and 0 as a Boolean left value is compared | — | not sent |
+| `fix/subquery-over-nil` | a SUBQUERY over nil is nil, not an empty array: its `.@count == 0` is false and `!= 0` true (breaking: a predicate that took an absent collection's subquery to count 0 says so, `tags == nil OR …`) | — | not sent |
+| `fix/function-expression-description` | a function expression's description quotes the selector, `FUNCTION($source, "valueForKey:" , "location.latitude")`, and so can be parsed back; no comma after the selector of a function without arguments | — | not sent |
+| `fix/string-compare-code-point-order` | `-[CPString compare:]` and its `options:` forms order characters past U+FFFF by code point, after U+E000 to U+FFFF; `CPLiteralSearch` (without the case or diacritic option) keeps the order of the UTF-16 code units, as in NSString. Conflicts with `fix/string-compare-replace` in `CPString.j`: whichever is merged second makes the `CPNumericSearch` comparison order by code point too, as the merge into `patched` does | — | not sent |
 
 ## Adding a fix
 
