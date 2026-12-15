@@ -393,6 +393,9 @@
 
         while ((value = [e nextObject]) != nil)
         {
+            if (typeof value == "boolean")
+                value = [CPNumber numberWithBool:value];
+
             var eval = [self _evaluateValue:value rightValue:rightValue];
 
             if (eval != result)
