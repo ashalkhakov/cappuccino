@@ -518,12 +518,26 @@ var CPStringUIDs = new CFMutableDictionary(),
 // This is for speed
 var CPStringNull = [CPNull null];
 
+var CPStringRegexSurrogateOrLater = /[\uD800-\uFFFF]/;
+
+/*
+    Orders two different UTF-16 code units as the code points they are part of: a surrogate, which is half of a
+    character past U+FFFF, comes after U+E000 to U+FFFF and not before.
+*/
+var CPStringCompareCodeUnits = function(/*int*/ lhsUnit, /*int*/ rhsUnit)
+{
+    if (lhsUnit >= 0xD800 && rhsUnit >= 0xD800 && (lhsUnit >= 0xE000) !== (rhsUnit >= 0xE000))
+        return lhsUnit >= 0xE000 ? CPOrderedAscending : CPOrderedDescending;
+
+    return lhsUnit < rhsUnit ? CPOrderedAscending : CPOrderedDescending;
+};
+
 /*
     Compares two strings as CPNumericSearch asks: a run of digits in one against a run of digits
     in the other by the numbers they write, whatever their length and their leading zeros, and
-    every other character by itself.
+    every other character by itself: by its code point, or by its UTF-16 code unit if so asked.
 */
-var CPStringCompareNumerically = function(/*String*/ lhs, /*String*/ rhs)
+var CPStringCompareNumerically = function(/*String*/ lhs, /*String*/ rhs, /*BOOL*/ byCodeUnit)
 {
     var lhsLength = lhs.length,
         rhsLength = rhs.length,
@@ -566,7 +580,12 @@ var CPStringCompareNumerically = function(/*String*/ lhs, /*String*/ rhs)
         else
         {
             if (lhsCode !== rhsCode)
-                return lhsCode < rhsCode ? CPOrderedAscending : CPOrderedDescending;
+            {
+                if (byCodeUnit)
+                    return lhsCode < rhsCode ? CPOrderedAscending : CPOrderedDescending;
+
+                return CPStringCompareCodeUnits(lhsCode, rhsCode);
+            }
 
             ++lhsIndex;
             ++rhsIndex;
@@ -611,16 +630,35 @@ var CPStringCompareNumerically = function(/*String*/ lhs, /*String*/ rhs)
         rhs = rhs.stripDiacritics();
     }
 
+    // JavaScript orders strings by UTF-16 code unit, which is the order CPLiteralSearch asks for when the case and
+    // the diacritics count.
+    var byCodeUnit = (aMask & CPLiteralSearch) && !(aMask & (CPCaseInsensitiveSearch | CPDiacriticInsensitiveSearch));
+
     if (aMask & CPNumericSearch)
-        return CPStringCompareNumerically(lhs, rhs);
+        return CPStringCompareNumerically(lhs, rhs, byCodeUnit);
+
+    var result = CPOrderedSame;
 
     if (lhs < rhs)
-        return CPOrderedAscending;
+        result = CPOrderedAscending;
+    else if (lhs > rhs)
+        result = CPOrderedDescending;
 
-    if (lhs > rhs)
-        return CPOrderedDescending;
+    // The order of the code units is that of the code points unless both strings have a unit past U+D7FF.
+    if (result === CPOrderedSame || byCodeUnit ||
+        !CPStringRegexSurrogateOrLater.test(lhs) || !CPStringRegexSurrogateOrLater.test(rhs))
+        return result;
 
-    return CPOrderedSame;
+    for (var index = 0, count = MIN(lhs.length, rhs.length); index < count; ++index)
+    {
+        var lhsUnit = lhs.charCodeAt(index),
+            rhsUnit = rhs.charCodeAt(index);
+
+        if (lhsUnit !== rhsUnit)
+            return CPStringCompareCodeUnits(lhsUnit, rhsUnit);
+    }
+
+    return result;
 }
 
 /*!
