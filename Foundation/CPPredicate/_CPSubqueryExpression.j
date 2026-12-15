@@ -53,8 +53,12 @@
 
 - (id)expressionValueWithObject:(id)object context:(id)aContext
 {
-    var collection = [_collection expressionValueWithObject:object context:aContext],
-        result = [CPArray array],
+    var collection = [_collection expressionValueWithObject:object context:aContext];
+
+    if (collection == nil)
+        return nil;
+
+    var result = [CPArray array],
         variable = [self variable],
         context = aContext ? [aContext mutableCopy] : @{};
 
