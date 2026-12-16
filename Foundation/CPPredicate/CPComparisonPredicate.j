@@ -364,7 +364,23 @@
                                                                  if (![lhs respondsToSelector: @selector(objectEnumerator)])
                                                                      [CPException raise:CPInvalidArgumentException reason:@"The left/right hand side for a CONTAINS/IN  operator must be a collection or a string"];
 
-                                                                 return [lhs containsObject:rhs];
+                                                                 if ([lhs containsObject:rhs])
+                                                                     return YES;
+
+                                                                 // A Boolean element was made a number before it was compared, and
+                                                                 // -[CPNumber isEqual:] does not take true for 1: a collection's
+                                                                 // Boolean members are compared as numbers too.
+                                                                 if (typeof rhs !== "number")
+                                                                     return NO;
+
+                                                                 var e = [lhs objectEnumerator],
+                                                                     member;
+
+                                                                 while ((member = [e nextObject]) != nil)
+                                                                     if (typeof member === "boolean" && (member ? 1 : 0) === rhs)
+                                                                         return YES;
+
+                                                                 return NO;
                                                             }
 
                                                             if (_options & CPCaseInsensitivePredicateOption)
