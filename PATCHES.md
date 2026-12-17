@@ -47,6 +47,7 @@ pinned commit of `patched`.
 | `fix/subquery-over-nil` | a SUBQUERY over nil is nil, not an empty array: its `.@count == 0` is false and `!= 0` true (breaking: a predicate that took an absent collection's subquery to count 0 says so, `tags == nil OR …`) | — | not sent |
 | `fix/function-expression-description` | a function expression's description quotes the selector, `FUNCTION($source, "valueForKey:" , "location.latitude")`, and so can be parsed back; no comma after the selector of a function without arguments | — | not sent |
 | `fix/string-compare-code-point-order` | `-[CPString compare:]` and its `options:` forms order characters past U+FFFF by code point, after U+E000 to U+FFFF; `CPLiteralSearch` (without the case or diacritic option) keeps the order of the UTF-16 code units, as in NSString. Conflicts with `fix/string-compare-replace` in `CPString.j`: whichever is merged second makes the `CPNumericSearch` comparison order by code point too, as the merge into `patched` does | — | not sent |
+| `fix/decimal-subtract-zero` | 0 - 0 is 0, not a negative zero ordered below 0 (`CPDecimalSubtract()`); `CPDecimalCompare()` takes zeros of either sign as the same | — | not sent |
 
 ## Adding a fix
 
