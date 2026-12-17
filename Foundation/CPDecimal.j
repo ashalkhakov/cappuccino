@@ -383,6 +383,10 @@ function CPDecimalCompare(leftOperand, rightOperand)
     if (leftOperand._isNaN && rightOperand._isNaN)
         return CPOrderedSame;
 
+    // A zero is the same as another whatever their signs.
+    if (CPDecimalIsZero(leftOperand) && CPDecimalIsZero(rightOperand))
+        return CPOrderedSame;
+
     if (leftOperand._isNegative != rightOperand._isNegative)
     {
         if (rightOperand._isNegative)
@@ -696,17 +700,17 @@ function CPDecimalSubtract(result, leftOperand, rightOperand, roundingMode)
         return CPCalculationNoError;
     }
 
-    // check for zero
+    // check for zero: x - 0 is x, so 0 - 0 is 0 and not a negative zero
+    if (CPDecimalIsZero(rightOperand))
+    {
+        _CPDecimalSet(result, leftOperand);
+        return CPCalculationNoError;
+    }
+
     if (CPDecimalIsZero(leftOperand))
     {
         _CPDecimalSet(result, rightOperand);
         result._isNegative = !result._isNegative;
-        return CPCalculationNoError;
-    }
-
-    if (CPDecimalIsZero(rightOperand))
-    {
-        _CPDecimalSet(result, leftOperand);
         return CPCalculationNoError;
     }
 
