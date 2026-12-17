@@ -525,6 +525,34 @@
     [self assert:NO equals:d1._isNaN message:"CPDecimalSubtract(): Tsp1: NaN is incorrectly set"];
 }
 
+- (void)testSubtractZeroFromZero
+{
+    var result = CPDecimalMakeZero();
+
+    [self assert:CPCalculationNoError equals:CPDecimalSubtract(result, CPDecimalMakeZero(), CPDecimalMakeZero(), CPRoundPlain)];
+    [self assert:NO equals:result._isNegative message:"0 - 0 is not negative"];
+    [self assert:CPOrderedSame equals:CPDecimalCompare(result, CPDecimalMakeZero()) message:"0 - 0 is 0"];
+    [self assert:"0" equals:CPDecimalString(result) message:"0 - 0 says 0"];
+
+    CPDecimalSubtract(result, CPDecimalMakeZero(), CPDecimalMakeWithString(@"2.5"), CPRoundPlain);
+    [self assert:"-2.5" equals:CPDecimalString(result) message:"0 - 2.5"];
+
+    CPDecimalSubtract(result, CPDecimalMakeWithString(@"2.5"), CPDecimalMakeZero(), CPRoundPlain);
+    [self assert:"2.5" equals:CPDecimalString(result) message:"2.5 - 0"];
+}
+
+- (void)testZerosOfEitherSignCompareSame
+{
+    var negative = CPDecimalMakeZero();
+
+    negative._isNegative = YES;
+
+    [self assert:CPOrderedSame equals:CPDecimalCompare(negative, CPDecimalMakeZero()) message:"-0 and 0"];
+    [self assert:CPOrderedSame equals:CPDecimalCompare(CPDecimalMakeZero(), negative) message:"0 and -0"];
+    [self assert:CPOrderedAscending equals:CPDecimalCompare(negative, CPDecimalMakeWithString(@"0.5")) message:"-0 and 0.5"];
+    [self assert:CPOrderedDescending equals:CPDecimalCompare(negative, CPDecimalMakeWithString(@"-0.5")) message:"-0 and -0.5"];
+}
+
 - (void)testDivide
 {
     var d1 = CPDecimalMakeZero(),
